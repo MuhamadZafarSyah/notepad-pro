@@ -25,6 +25,7 @@ export const SettingsModal: React.FC = () => {
     fontSize,
     wordWrap,
     statusBarVisible,
+    autoSaveOnSwitch,
     updateSettings,
     showToast,
   } = useAppStore();
@@ -461,6 +462,21 @@ export const SettingsModal: React.FC = () => {
                 checked={statusBarVisible}
                 onChange={(e) => updateSettings({ statusBarVisible: e.target.checked })}
                 className="h-4 w-4 accent-[#0067c0]"
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="font-medium">Auto-save on tab switch & exit</div>
+                <div className="text-[11.5px]" style={{ color: "var(--np-muted)" }}>
+                  Automatically save notes when switching tabs or closing app
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={autoSaveOnSwitch}
+                onChange={(e) => updateSettings({ autoSaveOnSwitch: e.target.checked })}
+                className="h-4 w-4 shrink-0 accent-[#0067c0]"
               />
             </div>
           </div>

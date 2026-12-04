@@ -2,6 +2,7 @@ import { Node, mergeAttributes } from "@tiptap/core";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import { ImageBlockView } from "./ImageBlockView";
 import { VideoBlockView } from "./VideoBlockView";
+import { AudioBlockView } from "./AudioBlockView";
 
 export type MediaAlign = "left" | "center" | "right";
 
@@ -60,5 +61,34 @@ export const LocalVideoNode = Node.create({
 
   addNodeView() {
     return ReactNodeViewRenderer(VideoBlockView);
+  },
+});
+
+export const LocalAudioNode = Node.create({
+  name: "localAudio",
+  group: "block",
+  atom: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      sourcePath: { default: "" },
+      mode: { default: "reference" },
+      width: { default: 440 },
+      name: { default: "" },
+      align: { default: "left" as MediaAlign },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'div[data-type="local-audio"]' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ["div", mergeAttributes(HTMLAttributes, { "data-type": "local-audio" })];
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(AudioBlockView);
   },
 });

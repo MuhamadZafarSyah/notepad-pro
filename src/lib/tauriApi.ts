@@ -36,6 +36,7 @@ export const api = {
   writeExternalFile: (path: string, format: string, content: string) =>
     invoke<void>("write_external_file", { path, format, content }),
   allowAssetPath: (path: string) => invoke<boolean>("allow_asset_path", { path }),
+  deleteExternalFile: (path: string) => invoke<void>("delete_external_file", { path }),
 };
 
 export function toAssetUrl(localPath: string): string {
@@ -44,6 +45,7 @@ export function toAssetUrl(localPath: string): string {
 
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif"]);
 const VIDEO_EXTS = new Set(["mp4", "webm", "mov", "m4v", "ogg"]);
+const AUDIO_EXTS = new Set(["mp3", "wav", "m4a", "aac", "flac", "opus", "weba", "oga"]);
 const NOTE_EXTS = new Set(["txt", "md", "wpnote"]);
 
 export function getExtension(filePath: string): string {
@@ -57,6 +59,10 @@ export function isImagePath(filePath: string): boolean {
 
 export function isVideoPath(filePath: string): boolean {
   return VIDEO_EXTS.has(getExtension(filePath));
+}
+
+export function isAudioPath(filePath: string): boolean {
+  return AUDIO_EXTS.has(getExtension(filePath));
 }
 
 export function isNoteFilePath(filePath: string): boolean {
@@ -89,6 +95,7 @@ export function docJsonToPlainText(contentJson: string): string {
       if (node.type === "text") return node.text ?? "";
       if (node.type === "localImage") return "[Image]";
       if (node.type === "localVideo") return "[Video]";
+      if (node.type === "localAudio") return "[Audio]";
       if (!node.content) return "";
       return node.content.map(extractText).join("");
     };
@@ -106,7 +113,13 @@ export function docJsonHasMedia(contentJson: string): boolean {
   try {
     const doc = JSON.parse(contentJson) as TipTapNodeLike;
     const walk = (n: TipTapNodeLike): boolean => {
-      if (n.type === "localImage" || n.type === "localVideo") return true;
+      if (
+        n.type === "localImage" ||
+        n.type === "localVideo" ||
+        n.type === "localAudio"
+      ) {
+        return true;
+      }
       return (n.content ?? []).some(walk);
     };
     return walk(doc);

@@ -32,6 +32,10 @@ fn default_font_style() -> String {
     "normal".to_string()
 }
 
+fn default_false() -> bool {
+    false
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionState {
@@ -41,6 +45,8 @@ pub struct SessionState {
     pub theme: String,
     pub word_wrap: bool,
     pub status_bar_visible: bool,
+    #[serde(default = "default_false")]
+    pub auto_save_on_switch: bool,
     pub zoom_level: i32,
     pub font_family: String,
     #[serde(default = "default_font_weight")]
@@ -59,6 +65,7 @@ impl Default for SessionState {
             theme: "system".to_string(),
             word_wrap: true,
             status_bar_visible: true,
+            auto_save_on_switch: false,
             zoom_level: 100,
             font_family: "Consolas".to_string(),
             font_weight: 400,

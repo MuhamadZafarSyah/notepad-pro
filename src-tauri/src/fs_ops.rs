@@ -113,6 +113,16 @@ pub fn allow_asset_path(app: AppHandle, path: String) -> Result<bool, String> {
     }
 }
 
+/// Deletes an external file on disk (used when upgrading a `.txt` file to `.wpnote`).
+#[tauri::command]
+pub fn delete_external_file(path: String) -> Result<(), String> {
+    let p = Path::new(&path);
+    if p.is_file() {
+        fs::remove_file(p).map_err(|e| format!("Failed to remove file: {e}"))?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

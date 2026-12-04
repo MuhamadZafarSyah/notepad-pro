@@ -14,6 +14,7 @@
     "core:window:allow-is-maximized",
     "core:window:allow-set-title",
     "core:webview:allow-internal-toggle-devtools",
+    "core:webview:allow-print",
     "dialog:default",
     "fs:default",
     "updater:default",

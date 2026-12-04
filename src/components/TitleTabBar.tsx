@@ -71,7 +71,7 @@ export const TitleTabBar: React.FC = () => {
 
   return (
     <div
-      className="flex h-[38px] items-end justify-between pl-2 pr-0 select-none"
+      className="no-print flex h-[38px] items-end justify-between pl-2 pr-0 select-none"
       style={{ backgroundColor: "var(--np-chrome)" }}
     >
       {/* Left: Sidebar toggle + Tabs + New Tab */}

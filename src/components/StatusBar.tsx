@@ -14,7 +14,7 @@ export const StatusBar: React.FC = () => {
 
   return (
     <div
-      className="flex h-[25px] shrink-0 items-center justify-between gap-2 overflow-hidden border-t px-3 text-[11.5px] whitespace-nowrap select-none"
+      className="no-print flex h-[25px] shrink-0 items-center justify-between gap-2 overflow-hidden border-t px-3 text-[11.5px] whitespace-nowrap select-none"
       style={{
         backgroundColor: "var(--np-chrome)",
         borderColor: "var(--np-border)",

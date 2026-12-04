@@ -161,7 +161,7 @@ export const ImageBlockView: React.FC<NodeViewProps> = ({
         />
 
         {/* Minimal icon-only hover controls */}
-        <div className="absolute top-2 right-2 hidden items-center gap-0.5 rounded-md bg-black/65 p-1 text-white backdrop-blur-sm group-hover:flex">
+        <div className="no-print absolute top-2 right-2 hidden items-center gap-0.5 rounded-md bg-black/65 p-1 text-white backdrop-blur-sm group-hover:flex">
           <button
             type="button"
             title="Expand preview"

@@ -29,6 +29,7 @@ export interface SessionState {
   theme: ThemeMode;
   wordWrap: boolean;
   statusBarVisible: boolean;
+  autoSaveOnSwitch: boolean;
   zoomLevel: number;
   fontFamily: string;
   fontWeight: number;

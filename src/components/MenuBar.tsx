@@ -11,6 +11,7 @@ import {
   Link2,
   List,
   ListOrdered,
+  Music,
   Paintbrush,
   RemoveFormatting,
   Settings,
@@ -25,6 +26,8 @@ interface MenuBarProps {
   editorTick: number;
   onInsertImage: () => void;
   onInsertVideo: () => void;
+  onInsertAudio: () => void;
+  onExportPdf: () => void;
   onPasteImage: () => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -65,6 +68,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({
   editorTick: _editorTick,
   onInsertImage,
   onInsertVideo,
+  onInsertAudio,
+  onExportPdf,
   onPasteImage,
   onUndo,
   onRedo,
@@ -167,7 +172,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({
     editor &&
     editor.state.selection instanceof NodeSelection &&
     (editor.state.selection.node.type.name === "localImage" ||
-      editor.state.selection.node.type.name === "localVideo")
+      editor.state.selection.node.type.name === "localVideo" ||
+      editor.state.selection.node.type.name === "localAudio")
       ? editor.state.selection.node
       : null;
 
@@ -554,7 +560,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
   return (
     <div
       ref={menuRef}
-      className="relative flex h-[36px] items-center justify-between border-b px-2 select-none"
+      className="no-print relative flex h-[36px] items-center justify-between border-b px-2 select-none"
       style={{
         backgroundColor: "var(--np-surface)",
         borderColor: "var(--np-border)",
@@ -587,6 +593,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
               {renderItem("Open...", "Ctrl+O", () => void openExternalFile())}
               {renderItem("Save", "Ctrl+S", () => void saveActiveNote(false))}
               {renderItem("Save as...", "Ctrl+Shift+S", () => void saveActiveNote(true))}
+              {renderItem("Export as PDF...", "Ctrl+P", onExportPdf)}
               <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
               {renderItem("Close tab", "Ctrl+W", () => {
                 if (activeTabId) void closeTab(activeTabId);
@@ -649,6 +656,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             >
               {renderItem("Image from computer...", "", onInsertImage)}
               {renderItem("Video from computer...", "", onInsertVideo)}
+              {renderItem("Audio from computer...", "", onInsertAudio)}
               <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
               {renderItem("Paste image from clipboard", "Ctrl+V", onPasteImage)}
             </div>
@@ -761,6 +769,15 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           style={{ color: "var(--np-muted)" }}
         >
           <Video className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={onInsertAudio}
+          title="Embed Audio from Computer"
+          className="flex h-7 w-7 items-center justify-center rounded hover:bg-black/5 dark:hover:bg-white/10"
+          style={{ color: "var(--np-muted)" }}
+        >
+          <Music className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"

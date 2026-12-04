@@ -8,14 +8,28 @@ import TableRow from "@tiptap/extension-table-row";
 import TableHeader from "@tiptap/extension-table-header";
 import TableCell from "@tiptap/extension-table-cell";
 import TextAlign from "@tiptap/extension-text-align";
+import Underline from "@tiptap/extension-underline";
+import TaskList from "@tiptap/extension-task-list";
+import TaskItem from "@tiptap/extension-task-item";
+import TextStyle from "@tiptap/extension-text-style";
+import Color from "@tiptap/extension-color";
+import Highlight from "@tiptap/extension-highlight";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { LocalImageNode, LocalVideoNode } from "./mediaExtensions";
+import { LocalAudioNode, LocalImageNode, LocalVideoNode } from "./mediaExtensions";
 import { FindHighlightExtension } from "./findHighlight";
+import {
+  SlashCommandMenu,
+  buildSlashCommands,
+  filterSlashCommands,
+  type SlashCommandItem,
+} from "./SlashCommandMenu";
+import { SelectionBubbleMenu } from "./SelectionBubbleMenu";
 import {
   api,
   EMPTY_DOC_JSON,
   fileNameFromPath,
+  isAudioPath,
   isImagePath,
   isNoteFilePath,
   isVideoPath,
@@ -27,6 +41,7 @@ export interface NoteEditorHandle {
   getEditor: () => Editor | null;
   insertImageFromPicker: () => Promise<void>;
   insertVideoFromPicker: () => Promise<void>;
+  insertAudioFromPicker: () => Promise<void>;
   pasteImageFromClipboard: () => Promise<void>;
   insertTimestamp: () => void;
 }
@@ -68,6 +83,96 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
     const [dragHover, setDragHover] = useState(false);
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
 
+    const [slashState, setSlashState] = useState<{
+      open: boolean;
+      query: string;
+      range: { from: number; to: number };
+      coords: { left: number; top: number; bottom: number };
+    }>({
+      open: false,
+      query: "",
+      range: { from: 0, to: 0 },
+      coords: { left: 0, top: 0, bottom: 0 },
+    });
+    const [slashIndex, setSlashIndex] = useState(0);
+    const slashStateRef = useRef(slashState);
+    slashStateRef.current = slashState;
+    const slashIndexRef = useRef(slashIndex);
+    slashIndexRef.current = slashIndex;
+
+    const pickerRefs = useRef<{
+      insertImage: () => Promise<void>;
+      insertVideo: () => Promise<void>;
+      insertAudio: () => Promise<void>;
+    }>({
+      insertImage: async () => {},
+      insertVideo: async () => {},
+      insertAudio: async () => {},
+    });
+
+    const slashCommands = React.useMemo(
+      () =>
+        buildSlashCommands({
+          onInsertImage: () => pickerRefs.current.insertImage(),
+          onInsertVideo: () => pickerRefs.current.insertVideo(),
+          onInsertAudio: () => pickerRefs.current.insertAudio(),
+        }),
+      []
+    );
+    const filteredSlashItems = React.useMemo(
+      () => filterSlashCommands(slashCommands, slashState.query),
+      [slashCommands, slashState.query]
+    );
+    const filteredSlashRef = useRef<SlashCommandItem[]>(filteredSlashItems);
+    filteredSlashRef.current = filteredSlashItems;
+    const editorInstanceRef = useRef<Editor | null>(null);
+
+    const evaluateSlashTrigger = useCallback(
+      (ed: Editor) => {
+        const { selection } = ed.state;
+        if (!selection.empty) {
+          setSlashState((prev) => (prev.open ? { ...prev, open: false } : prev));
+          return;
+        }
+
+        const { $from } = selection;
+        if (!$from.parent.isTextblock || $from.parent.type.name === "codeBlock") {
+          setSlashState((prev) => (prev.open ? { ...prev, open: false } : prev));
+          return;
+        }
+
+        const textBefore = $from.parent.textBetween(0, $from.parentOffset, undefined, "\ufffc");
+        // Only trigger on '/' followed by single-word filter (no spaces); close immediately if no command matches
+        const match = textBefore.match(/(?:^|\s)\/([a-zA-Z0-9]{0,15})$/);
+        if (!match) {
+          setSlashState((prev) => (prev.open ? { ...prev, open: false } : prev));
+          return;
+        }
+
+        const query = match[1] ?? "";
+        const matching = filterSlashCommands(slashCommands, query);
+        if (matching.length === 0) {
+          setSlashState((prev) => (prev.open ? { ...prev, open: false } : prev));
+          return;
+        }
+
+        const slashOffsetInMatch = match[0].startsWith("/") ? 0 : 1;
+        const slashPosInBlock = (match.index ?? 0) + slashOffsetInMatch;
+        const from = $from.start() + slashPosInBlock;
+        const to = $from.pos;
+        const coords = ed.view.coordsAtPos(from);
+
+        setSlashIndex(0);
+        setSlashState({
+          open: true,
+          query,
+          range: { from, to },
+          coords: { left: coords.left, top: coords.top, bottom: coords.bottom },
+        });
+      },
+      [slashCommands]
+    );
+
     const saveCurrentCursorState = useCallback((noteId: string | null, ed: Editor | null) => {
       if (!noteId || !ed || isHydratingRef.current) return;
       const { from, to } = ed.state.selection;
@@ -89,7 +194,11 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         const fullText = ed.state.doc.textBetween(0, ed.state.doc.content.size, "\n", "");
         let mediaCount = 0;
         ed.state.doc.descendants((node) => {
-          if (node.type.name === "localImage" || node.type.name === "localVideo") {
+          if (
+            node.type.name === "localImage" ||
+            node.type.name === "localVideo" ||
+            node.type.name === "localAudio"
+          ) {
             mediaCount += 1;
           }
         });
@@ -146,6 +255,26 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         .run();
     }, []);
 
+    const insertAudioPath = useCallback(async (ed: Editor, filePath: string) => {
+      await api.allowAssetPath(filePath).catch(() => {});
+      ed.chain()
+        .focus()
+        .insertContent([
+          {
+            type: "localAudio",
+            attrs: {
+              sourcePath: filePath,
+              mode: "reference",
+              width: 440,
+              name: fileNameFromPath(filePath),
+              align: "left",
+            },
+          },
+          { type: "paragraph" },
+        ])
+        .run();
+    }, []);
+
     const handleClipboardImagePaste = useCallback(
       async (ed: Editor, fallbackFile?: File): Promise<boolean> => {
         try {
@@ -182,11 +311,21 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         }),
         Placeholder.configure({
           placeholder:
-            "Start typing, paste screenshots (Ctrl+V), or drag & drop images/videos here...",
+            "Type '/' for commands, paste screenshots (Ctrl+V), or drag & drop images/videos...",
         }),
         Link.configure({
           openOnClick: false,
           autolink: true,
+        }),
+        Underline,
+        TextStyle,
+        Color,
+        Highlight.configure({
+          multicolor: true,
+        }),
+        TaskList,
+        TaskItem.configure({
+          nested: true,
         }),
         Table.configure({
           resizable: true,
@@ -200,6 +339,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         FindHighlightExtension,
         LocalImageNode,
         LocalVideoNode,
+        LocalAudioNode,
       ],
       content: activeNote
         ? JSON.parse(activeNote.contentJson || EMPTY_DOC_JSON)
@@ -207,6 +347,41 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       editorProps: {
         attributes: {
           class: "winpad-editor",
+        },
+        handleKeyDown: (_view, event) => {
+          if (!slashStateRef.current.open) return false;
+          const items = filteredSlashRef.current;
+
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            if (items.length > 0) {
+              setSlashIndex((i) => (i + 1) % items.length);
+            }
+            return true;
+          }
+          if (event.key === "ArrowUp") {
+            event.preventDefault();
+            if (items.length > 0) {
+              setSlashIndex((i) => (i - 1 + items.length) % items.length);
+            }
+            return true;
+          }
+          if (event.key === "Enter" || event.key === "Tab") {
+            if (items.length > 0 && editorInstanceRef.current) {
+              event.preventDefault();
+              const chosen = items[slashIndexRef.current] ?? items[0];
+              const range = slashStateRef.current.range;
+              setSlashState((prev) => ({ ...prev, open: false }));
+              chosen.run(editorInstanceRef.current, range);
+              return true;
+            }
+          }
+          if (event.key === "Escape") {
+            event.preventDefault();
+            setSlashState((prev) => ({ ...prev, open: false }));
+            return true;
+          }
+          return false;
         },
         handlePaste: (_view, event) => {
           const items = Array.from(event.clipboardData?.items ?? []);
@@ -236,10 +411,12 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         updateNoteContent(noteId, JSON.stringify(ed.getJSON()));
         saveCurrentCursorState(noteId, ed);
         computeStats(ed);
+        evaluateSlashTrigger(ed);
       },
       onSelectionUpdate: ({ editor: ed }) => {
         saveCurrentCursorState(activeNoteIdRef.current, ed);
         computeStats(ed);
+        evaluateSlashTrigger(ed);
         onTransactionTick?.();
       },
       onTransaction: () => {
@@ -248,6 +425,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
     });
 
     useEffect(() => {
+      editorInstanceRef.current = editor ?? null;
       onEditorChange?.(editor ?? null);
     }, [editor, onEditorChange]);
 
@@ -311,6 +489,8 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
                 await insertImagePath(editor, p, "reference");
               } else if (isVideoPath(p)) {
                 await insertVideoPath(editor, p);
+              } else if (isAudioPath(p)) {
+                await insertAudioPath(editor, p);
               } else if (isNoteFilePath(p)) {
                 await openExternalFilePath(p);
               } else {
@@ -332,7 +512,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         cancelled = true;
         if (unlisten) unlisten();
       };
-    }, [editor, insertImagePath, insertVideoPath, openExternalFilePath, showToast]);
+    }, [editor, insertAudioPath, insertImagePath, insertVideoPath, openExternalFilePath, showToast]);
 
     // Dismiss custom context menu
     useEffect(() => {
@@ -369,6 +549,30 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       }
     }, [editor, insertVideoPath]);
 
+    const insertAudioFromPicker = useCallback(async () => {
+      if (!editor) return;
+      const picked = await openFileDialog({
+        multiple: true,
+        filters: [
+          {
+            name: "Audio",
+            extensions: ["mp3", "wav", "m4a", "aac", "flac", "opus", "weba", "ogg"],
+          },
+        ],
+      });
+      if (!picked) return;
+      const list = Array.isArray(picked) ? picked : [picked];
+      for (const p of list) {
+        await insertAudioPath(editor, p);
+      }
+    }, [editor, insertAudioPath]);
+
+    useEffect(() => {
+      pickerRefs.current.insertImage = insertImageFromPicker;
+      pickerRefs.current.insertVideo = insertVideoFromPicker;
+      pickerRefs.current.insertAudio = insertAudioFromPicker;
+    }, [insertAudioFromPicker, insertImageFromPicker, insertVideoFromPicker]);
+
     const pasteImageFromClipboard = useCallback(async () => {
       if (!editor) return;
       const ok = await handleClipboardImagePaste(editor);
@@ -393,11 +597,13 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         getEditor: () => editor,
         insertImageFromPicker,
         insertVideoFromPicker,
+        insertAudioFromPicker,
         pasteImageFromClipboard,
         insertTimestamp,
       }),
       [
         editor,
+        insertAudioFromPicker,
         insertImageFromPicker,
         insertVideoFromPicker,
         pasteImageFromClipboard,
@@ -412,7 +618,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       <div
         ref={scrollContainerRef}
         onScroll={() => saveCurrentCursorState(activeNoteIdRef.current, editor)}
-        className="relative flex-1 overflow-auto"
+        className="print-scroll-reset relative flex-1 overflow-auto"
         style={{ backgroundColor: "var(--np-canvas)", color: "var(--np-text)" }}
         onClick={(e) => {
           if (e.target === e.currentTarget) {
@@ -427,7 +633,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         <FindBar editor={editor} />
 
         <div
-          className={`min-h-full px-6 py-4 ${wordWrap ? "whitespace-pre-wrap" : "whitespace-pre"}`}
+          className={`print-editor-pad min-h-full px-6 py-4 ${wordWrap ? "whitespace-pre-wrap" : "whitespace-pre"}`}
           style={{
             fontFamily: cssFontFamily,
             fontWeight,
@@ -435,8 +641,23 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             fontSize: `${effectiveFontSize}px`,
           }}
         >
+          <SelectionBubbleMenu editor={editor} />
           <EditorContent editor={editor} />
         </div>
+
+        <SlashCommandMenu
+          open={slashState.open}
+          coords={slashState.coords}
+          items={filteredSlashItems}
+          selectedIndex={slashIndex}
+          onHoverIndex={setSlashIndex}
+          onSelect={(item) => {
+            if (!editor) return;
+            const range = slashState.range;
+            setSlashState((prev) => ({ ...prev, open: false }));
+            item.run(editor, range);
+          }}
+        />
 
         {/* Drag & Drop overlay */}
         {dragHover && (
@@ -451,7 +672,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             >
               <div className="text-[15px] font-semibold">Drop file to embed or open</div>
               <div className="mt-1 text-[12px]" style={{ color: "var(--np-muted)" }}>
-                Images & videos link directly from disk · .txt / .wpnote open in a new tab
+                Images, videos & audio link from disk · .txt / .wpnote open in a new tab
               </div>
             </div>
           </div>
@@ -489,6 +710,16 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
               className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
             >
               Insert video from computer...
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setContextMenu(null);
+                void insertAudioFromPicker();
+              }}
+              className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+            >
+              Insert audio from computer...
             </button>
             <button
               type="button"

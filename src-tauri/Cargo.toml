@@ -29,3 +29,6 @@ base64 = "0.22"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Win32_Graphics_DirectWrite", "Win32_Foundation"] }
+
+[profile.dev]
+debug = 0

@@ -260,10 +260,8 @@ export const SidebarGroups: React.FC = () => {
               className="truncate"
               onDoubleClick={(e) => {
                 e.stopPropagation();
-                if (!note.filePath) {
-                  setEditingNoteId(note.id);
-                  setEditingNoteText(note.title);
-                }
+                setEditingNoteId(note.id);
+                setEditingNoteText(note.title);
               }}
             >
               {note.title || "Untitled"}
@@ -272,6 +270,19 @@ export const SidebarGroups: React.FC = () => {
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5">
+          <button
+            type="button"
+            title="Rename note"
+            onClick={(e) => {
+              e.stopPropagation();
+              setEditingNoteId(note.id);
+              setEditingNoteText(note.title);
+            }}
+            className="hidden rounded p-0.5 opacity-80 hover:bg-black/10 group-hover:block dark:hover:bg-white/15"
+          >
+            <Edit2 className="h-3 w-3" />
+          </button>
+
           <button
             type="button"
             title={note.pinned ? "Unpin" : "Pin to top of group"}
@@ -306,7 +317,7 @@ export const SidebarGroups: React.FC = () => {
 
   return (
     <aside
-      className="flex h-full w-[205px] shrink-0 flex-col border-r select-none sm:w-[245px]"
+      className="no-print flex h-full w-[205px] shrink-0 flex-col border-r select-none sm:w-[245px]"
       style={{
         backgroundColor: "var(--np-chrome)",
         borderColor: "var(--np-border)",

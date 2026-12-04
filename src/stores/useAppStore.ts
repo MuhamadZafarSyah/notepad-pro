@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { open as openFileDialog, save as saveFileDialog, confirm } from "@tauri-apps/plugin-dialog";
+import { open as openFileDialog, save as saveFileDialog } from "@tauri-apps/plugin-dialog";
 import {
   api,
   docJsonHasMedia,
@@ -24,6 +24,7 @@ interface AppStore {
   theme: "system" | "light" | "dark";
   wordWrap: boolean;
   statusBarVisible: boolean;
+  autoSaveOnSwitch: boolean;
   zoomLevel: number;
   fontFamily: string;
   fontWeight: number;
@@ -61,6 +62,7 @@ interface AppStore {
   openExternalFile: () => Promise<void>;
   openExternalFilePath: (filePath: string) => Promise<void>;
   saveActiveNote: (saveAs?: boolean) => Promise<boolean>;
+  flushAutoSaveOnExit: () => Promise<void>;
 
   toggleSidebar: () => void;
   setFindOpen: (open: boolean, replaceMode?: boolean) => void;
@@ -74,6 +76,7 @@ interface AppStore {
         | "theme"
         | "wordWrap"
         | "statusBarVisible"
+        | "autoSaveOnSwitch"
         | "zoomLevel"
         | "fontFamily"
         | "fontWeight"
@@ -96,6 +99,7 @@ function buildSessionSnapshot(s: AppStore): SessionState {
     theme: s.theme,
     wordWrap: s.wordWrap,
     statusBarVisible: s.statusBarVisible,
+    autoSaveOnSwitch: s.autoSaveOnSwitch,
     zoomLevel: s.zoomLevel,
     fontFamily: s.fontFamily,
     fontWeight: s.fontWeight,
@@ -134,6 +138,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   theme: "system",
   wordWrap: true,
   statusBarVisible: true,
+  autoSaveOnSwitch: false,
   zoomLevel: 100,
   fontFamily: "Consolas",
   fontWeight: 400,
@@ -199,6 +204,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         theme: (ws.session.theme as "system" | "light" | "dark") || "system",
         wordWrap: ws.session.wordWrap ?? true,
         statusBarVisible: ws.session.statusBarVisible ?? true,
+        autoSaveOnSwitch: ws.session.autoSaveOnSwitch ?? false,
         zoomLevel: ws.session.zoomLevel || 100,
         fontFamily:
           ws.session.fontFamily === "Consolas, 'Cascadia Mono', monospace"
@@ -221,8 +227,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
   },
 
-  createNewTab: async (groupId = null) => {
-    const note = makeUntitledNote(groupId);
+  createNewTab: async (groupId?: string | null) => {
+    const prevId = get().activeTabId;
+    if (get().autoSaveOnSwitch && prevId && get().dirtyMap[prevId]) {
+      await get().flushAutoSaveOnExit();
+    }
+    const note = makeUntitledNote(groupId ?? null);
     set((s) => ({
       notes: [note, ...s.notes],
       openTabIds: [...s.openTabIds, note.id],
@@ -233,6 +243,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   openNoteInTab: (noteId: string) => {
+    const prevId = get().activeTabId;
+    if (get().autoSaveOnSwitch && prevId && prevId !== noteId && get().dirtyMap[prevId]) {
+      void get().flushAutoSaveOnExit();
+    }
     set((s) => {
       const alreadyOpen = s.openTabIds.includes(noteId);
       return {
@@ -247,12 +261,17 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const state = get();
     const isDirty = !!state.dirtyMap[noteId];
     if (isDirty) {
-      set({ pendingCloseNoteId: noteId });
-      return;
+      if (state.autoSaveOnSwitch) {
+        await state.flushAutoSaveOnExit();
+      } else {
+        set({ pendingCloseNoteId: noteId });
+        return;
+      }
     }
 
-    const remainingTabs = state.openTabIds.filter((id) => id !== noteId);
-    const isNeverSaved = !state.savedSnapshots[noteId];
+    const latest = get();
+    const remainingTabs = latest.openTabIds.filter((id) => id !== noteId);
+    const isNeverSaved = !latest.savedSnapshots[noteId];
 
     set((s) => ({
       notes: isNeverSaved ? s.notes.filter((n) => n.id !== noteId) : s.notes,
@@ -269,9 +288,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
       return;
     }
 
-    let nextActive = state.activeTabId;
-    if (state.activeTabId === noteId) {
-      const oldIdx = state.openTabIds.indexOf(noteId);
+    let nextActive = latest.activeTabId;
+    if (latest.activeTabId === noteId) {
+      const oldIdx = latest.openTabIds.indexOf(noteId);
       nextActive = remainingTabs[Math.min(oldIdx, remainingTabs.length - 1)] ?? remainingTabs[0];
     }
 
@@ -323,6 +342,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   setActiveTab: (noteId: string) => {
+    const prevId = get().activeTabId;
+    if (get().autoSaveOnSwitch && prevId && prevId !== noteId && get().dirtyMap[prevId]) {
+      void get().flushAutoSaveOnExit();
+    }
     set({ activeTabId: noteId });
     get().persistSession();
   },
@@ -377,9 +400,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const now = new Date().toISOString();
     set((s) => ({
       notes: s.notes.map((n) => (n.id === noteId ? { ...n, title: trimmed, updatedAt: now } : n)),
+      savedSnapshots: s.savedSnapshots[noteId]
+        ? {
+            ...s.savedSnapshots,
+            [noteId]: { ...s.savedSnapshots[noteId], title: trimmed, updatedAt: now },
+          }
+        : s.savedSnapshots,
     }));
     const updated = get().notes.find((n) => n.id === noteId);
-    if (updated) {
+    if (updated && get().savedSnapshots[noteId]) {
       await api.upsertNote(updated);
     }
   },
@@ -531,25 +560,27 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (!note) return false;
 
     const hasMedia = docJsonHasMedia(note.contentJson);
+    const oldPath = note.filePath;
     let targetPath = note.filePath;
     let targetFormat = note.format;
+    let replacedOldTxtPath: string | null = null;
 
-    // Prompt conversion if a .txt file now contains embedded images/videos
+    // If a .txt file now contains media, seamlessly upgrade & replace it with .wpnote (no duplicate file)
     if (!saveAs && targetPath && targetFormat === "txt" && hasMedia) {
-      const convert = await confirm(
-        "This .txt file contains embedded images or videos. Save as a WinPad Note (.wpnote) to preserve media?",
-        { title: "Save Media Note", kind: "info" }
-      );
-      if (convert) {
-        saveAs = true;
-      } else {
-        get().showToast("Saved text only; media requires .wpnote format.");
+      targetPath = targetPath.replace(/\.txt$/i, ".wpnote");
+      targetFormat = "wpnote";
+      if (oldPath && oldPath.toLowerCase() !== targetPath.toLowerCase()) {
+        replacedOldTxtPath = oldPath;
       }
     }
 
     if (saveAs || !targetPath) {
-      const defaultExt = hasMedia ? "wpnote" : "txt";
-      const suggestedName = note.title.replace(/[\\/:*?"<>|]/g, "_") || "Untitled";
+      const defaultExt = "wpnote";
+      const suggestedName =
+        (note.title.replace(/\.(wpnote|txt|md)$/i, "") || "Untitled").replace(
+          /[\\/:*?"<>|]/g,
+          "_"
+        );
       const chosen = await saveFileDialog({
         defaultPath: `${suggestedName}.${defaultExt}`,
         filters: hasMedia
@@ -573,7 +604,18 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
     await api.writeExternalFile(targetPath, targetFormat, payload);
 
-    const newTitle = fileNameFromPath(targetPath);
+    if (replacedOldTxtPath) {
+      await api.deleteExternalFile(replacedOldTxtPath).catch(() => {});
+    }
+
+    const diskFileName = fileNameFromPath(targetPath);
+    const oldDiskName = oldPath ? fileNameFromPath(oldPath) : null;
+    // Preserve custom user-renamed title unless the note was still Untitled or matched the old disk filename
+    const shouldUseDiskName =
+      !note.title ||
+      note.title === "Untitled" ||
+      (oldDiskName !== null && note.title === oldDiskName);
+    const newTitle = shouldUseDiskName ? diskFileName : note.title;
     const updatedNote: Note = {
       ...note,
       title: newTitle,
@@ -588,8 +630,78 @@ export const useAppStore = create<AppStore>((set, get) => ({
       dirtyMap: { ...s.dirtyMap, [note.id]: false },
       savedSnapshots: { ...s.savedSnapshots, [note.id]: updatedNote },
     }));
-    get().showToast(`Saved ${newTitle}`);
+    get().showToast(
+      replacedOldTxtPath
+        ? `Replaced ${fileNameFromPath(replacedOldTxtPath)} with ${newTitle}`
+        : `Saved ${newTitle}`
+    );
     return true;
+  },
+
+  flushAutoSaveOnExit: async () => {
+    const state = get();
+    const dirtyIds = Object.keys(state.dirtyMap).filter((id) => state.dirtyMap[id]);
+    for (const id of dirtyIds) {
+      const note = get().notes.find((n) => n.id === id);
+      if (!note) continue;
+
+      const hasMedia = docJsonHasMedia(note.contentJson);
+      let targetPath = note.filePath;
+      let targetFormat = note.format;
+      let updatedNote = { ...note, updatedAt: new Date().toISOString() };
+
+      if (targetPath) {
+        let oldTxtToDelete: string | null = null;
+        if (targetFormat === "txt" && hasMedia) {
+          const upgraded = targetPath.replace(/\.txt$/i, ".wpnote");
+          if (upgraded.toLowerCase() !== targetPath.toLowerCase()) {
+            oldTxtToDelete = targetPath;
+          }
+          targetPath = upgraded;
+          targetFormat = "wpnote";
+        }
+
+        const payload =
+          targetFormat === "wpnote"
+            ? note.contentJson
+            : docJsonToPlainText(note.contentJson);
+
+        await api.writeExternalFile(targetPath, targetFormat, payload).catch(() => {});
+        if (oldTxtToDelete) {
+          await api.deleteExternalFile(oldTxtToDelete).catch(() => {});
+        }
+        const oldDiskName = fileNameFromPath(updatedNote.filePath ?? targetPath);
+        const shouldUseDiskName =
+          !updatedNote.title ||
+          updatedNote.title === "Untitled" ||
+          updatedNote.title === oldDiskName;
+        updatedNote = {
+          ...updatedNote,
+          title: shouldUseDiskName ? fileNameFromPath(targetPath) : updatedNote.title,
+          filePath: targetPath,
+          format: targetFormat,
+        };
+      }
+
+      // Skip saving completely empty untitled drafts to SQLite
+      const isEmptyDraft =
+        !updatedNote.filePath &&
+        !updatedNote.groupId &&
+        !updatedNote.pinned &&
+        updatedNote.plainPreview.trim() === "" &&
+        !hasMedia;
+
+      if (!isEmptyDraft) {
+        await api.upsertNote(updatedNote).catch(() => {});
+        set((s) => ({
+          notes: s.notes.map((n) => (n.id === id ? updatedNote : n)),
+          dirtyMap: { ...s.dirtyMap, [id]: false },
+          savedSnapshots: { ...s.savedSnapshots, [id]: updatedNote },
+        }));
+      }
+    }
+    const snapshot = buildSessionSnapshot(get());
+    await api.saveSessionState(snapshot).catch(() => {});
   },
 
   toggleSidebar: () => {

@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { TitleTabBar } from "./components/TitleTabBar";
 import { MenuBar } from "./components/MenuBar";
 import { SidebarGroups } from "./components/SidebarGroups";
@@ -33,10 +34,52 @@ export const App: React.FC = () => {
   const editorRef = useRef<NoteEditorHandle>(null);
   const [editorInstance, setEditorInstance] = useState<Editor | null>(null);
   const [editorTick, setEditorTick] = useState(0);
+  const isClosingRef = useRef(false);
+
+  const handleExportPdf = useCallback(() => {
+    const state = useAppStore.getState();
+    const note = state.notes.find((n) => n.id === state.activeTabId);
+    const prevTitle = document.title;
+    document.title = note?.title?.replace(/\.(wpnote|txt|md)$/i, "") || "Untitled";
+    requestAnimationFrame(() => {
+      window.print();
+      window.setTimeout(() => {
+        document.title = prevTitle;
+      }, 300);
+    });
+  }, []);
 
   useEffect(() => {
     void initWorkspace();
   }, [initWorkspace]);
+
+  // Auto-save dirty notes on app window close when autoSaveOnSwitch is enabled
+  useEffect(() => {
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+
+    void getCurrentWindow()
+      .onCloseRequested(async (event) => {
+        if (isClosingRef.current) return;
+        const state = useAppStore.getState();
+        if (state.autoSaveOnSwitch && Object.values(state.dirtyMap).some(Boolean)) {
+          event.preventDefault();
+          isClosingRef.current = true;
+          await state.flushAutoSaveOnExit();
+          await getCurrentWindow().close();
+        }
+      })
+      .then((fn) => {
+        if (cancelled) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+      if (unlisten) unlisten();
+    };
+  }, []);
 
   // Silent startup update check (only notifies if a newer release is available)
   useEffect(() => {
@@ -95,6 +138,9 @@ export const App: React.FC = () => {
           const nextIdx = (idx + delta + openTabIds.length) % openTabIds.length;
           setActiveTab(openTabIds[nextIdx]);
         }
+      } else if (ctrl && keyLower === "p") {
+        e.preventDefault();
+        handleExportPdf();
       } else if (ctrl && keyLower === "o") {
         e.preventDefault();
         void openExternalFile();
@@ -137,6 +183,7 @@ export const App: React.FC = () => {
     activeTabId,
     closeTab,
     createNewTab,
+    handleExportPdf,
     openExternalFile,
     openTabIds,
     saveActiveNote,
@@ -159,20 +206,22 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden">
+    <div className="print-root flex h-screen w-screen flex-col overflow-hidden">
       <TitleTabBar />
       <MenuBar
         editor={editorInstance}
         editorTick={editorTick}
         onInsertImage={() => void editorRef.current?.insertImageFromPicker()}
         onInsertVideo={() => void editorRef.current?.insertVideoFromPicker()}
+        onInsertAudio={() => void editorRef.current?.insertAudioFromPicker()}
+        onExportPdf={handleExportPdf}
         onPasteImage={() => void editorRef.current?.pasteImageFromClipboard()}
         onUndo={() => editorRef.current?.getEditor()?.chain().focus().undo().run()}
         onRedo={() => editorRef.current?.getEditor()?.chain().focus().redo().run()}
         onInsertTimestamp={() => editorRef.current?.insertTimestamp()}
       />
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="print-scroll-reset flex min-h-0 flex-1 overflow-hidden">
         <SidebarGroups />
         <NoteEditor
           ref={editorRef}
@@ -188,7 +237,7 @@ export const App: React.FC = () => {
 
       {toastMessage && (
         <div
-          className="fixed right-4 bottom-9 z-50 rounded-md border px-3 py-1.5 text-[12px] shadow-lg"
+          className="no-print fixed right-4 bottom-9 z-50 rounded-md border px-3 py-1.5 text-[12px] shadow-lg"
           style={{
             backgroundColor: "var(--np-surface)",
             borderColor: "var(--np-border)",

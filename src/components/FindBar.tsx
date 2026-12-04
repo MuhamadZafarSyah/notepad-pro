@@ -142,7 +142,7 @@ export const FindBar: React.FC<FindBarProps> = ({ editor }) => {
 
   return (
     <div
-      className="fixed top-[80px] right-6 z-40 w-[330px] rounded-lg border p-2.5 shadow-xl"
+      className="no-print fixed top-[80px] right-6 z-40 w-[330px] rounded-lg border p-2.5 shadow-xl"
       style={{
         backgroundColor: "var(--np-surface)",
         borderColor: "var(--np-border)",
