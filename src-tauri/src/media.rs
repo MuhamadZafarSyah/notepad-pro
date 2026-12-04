@@ -1,0 +1,200 @@
+use crate::db::{self, DbState};
+use crate::models::SavedMediaResult;
+use base64::Engine;
+use image::{ImageFormat, RgbaImage};
+use rusqlite::Connection;
+use serde_json::Value;
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use tauri::{AppHandle, Manager, State};
+use uuid::Uuid;
+
+fn media_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = db::app_data_dir(app)?.join("media");
+    fs::create_dir_all(&dir).map_err(|e| format!("Failed to create media dir: {e}"))?;
+    Ok(dir)
+}
+
+/// Reads an image from the Windows clipboard and saves it as PNG in `%LOCALAPPDATA%/.../media/`.
+/// Returns `Ok(None)` if the clipboard currently contains no image.
+#[tauri::command]
+pub fn save_clipboard_image(app: AppHandle) -> Result<Option<SavedMediaResult>, String> {
+    let mut clipboard = match arboard::Clipboard::new() {
+        Ok(cb) => cb,
+        Err(_) => return Ok(None),
+    };
+
+    let img_data = match clipboard.get_image() {
+        Ok(data) => data,
+        Err(_) => return Ok(None),
+    };
+
+    let width = img_data.width as u32;
+    let height = img_data.height as u32;
+    let rgba = RgbaImage::from_raw(width, height, img_data.bytes.into_owned())
+        .ok_or_else(|| "Failed to parse clipboard RGBA buffer".to_string())?;
+
+    let id = Uuid::new_v4().to_string();
+    let filename = format!("paste_{id}.png");
+    let dest = media_dir(&app)?.join(filename);
+
+    rgba.save_with_format(&dest, ImageFormat::Png)
+        .map_err(|e| format!("Failed to save clipboard PNG: {e}"))?;
+
+    let _ = app.asset_protocol_scope().allow_file(&dest);
+
+    Ok(Some(SavedMediaResult {
+        id,
+        path: dest.to_string_lossy().to_string(),
+        width,
+        height,
+    }))
+}
+
+/// Saves a base64-encoded image (e.g. from pasted web HTML) into the managed media folder.
+#[tauri::command]
+pub fn save_base64_image(
+    app: AppHandle,
+    data_url: String,
+) -> Result<SavedMediaResult, String> {
+    let (header, b64) = data_url
+        .split_once(',')
+        .ok_or_else(|| "Invalid data URL".to_string())?;
+
+    let ext = if header.contains("image/webp") {
+        "webp"
+    } else if header.contains("image/jpeg") || header.contains("image/jpg") {
+        "jpg"
+    } else if header.contains("image/gif") {
+        "gif"
+    } else {
+        "png"
+    };
+
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(b64.trim())
+        .map_err(|e| format!("Invalid base64 image: {e}"))?;
+
+    let id = Uuid::new_v4().to_string();
+    let dest = media_dir(&app)?.join(format!("paste_{id}.{ext}"));
+    fs::write(&dest, bytes).map_err(|e| format!("Failed to write image: {e}"))?;
+    let _ = app.asset_protocol_scope().allow_file(&dest);
+
+    Ok(SavedMediaResult {
+        id,
+        path: dest.to_string_lossy().to_string(),
+        width: 0,
+        height: 0,
+    })
+}
+
+/// Checks existence of referenced local files and grants asset scope access for existing ones.
+#[tauri::command]
+pub fn check_files_exist(
+    app: AppHandle,
+    paths: Vec<String>,
+) -> Result<HashMap<String, bool>, String> {
+    let mut map = HashMap::new();
+    for p in paths {
+        let path_obj = Path::new(&p);
+        let exists = path_obj.is_file();
+        if exists {
+            let _ = app.asset_protocol_scope().allow_file(path_obj);
+        }
+        map.insert(p, exists);
+    }
+    Ok(map)
+}
+
+/// Opens Windows Explorer with the given file highlighted.
+#[tauri::command]
+pub fn reveal_in_explorer(path: String) -> Result<(), String> {
+    let p = Path::new(&path);
+    if !p.exists() {
+        return Err("File no longer exists on disk".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        Command::new("explorer")
+            .arg(format!("/select,{}", p.to_string_lossy()))
+            .spawn()
+            .map_err(|e| format!("Failed to open Explorer: {e}"))?;
+    }
+    Ok(())
+}
+
+/// Recursively collects all `src` / `sourcePath` media paths referenced in a TipTap JSON document.
+fn collect_media_paths(node: &Value, out: &mut HashSet<String>) {
+    match node {
+        Value::Object(map) => {
+            if let Some(attrs) = map.get("attrs").and_then(|v| v.as_object()) {
+                if let Some(src) = attrs.get("sourcePath").and_then(|v| v.as_str()) {
+                    if !src.is_empty() {
+                        out.insert(src.to_string());
+                    }
+                }
+            }
+            for v in map.values() {
+                collect_media_paths(v, out);
+            }
+        }
+        Value::Array(arr) => {
+            for v in arr {
+                collect_media_paths(v, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Deletes managed media files in `%LOCALAPPDATA%/.../media` that are not referenced by any note.
+pub fn cleanup_orphan_media_with_conn(
+    app: &AppHandle,
+    conn: &Connection,
+) -> Result<usize, String> {
+    let mdir = media_dir(app)?;
+    let mut stmt = conn
+        .prepare("SELECT content_json FROM notes")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |row| row.get::<_, String>(0))
+        .map_err(|e| e.to_string())?;
+
+    let mut referenced_names = HashSet::new();
+    for raw in rows.flatten() {
+        if let Ok(json) = serde_json::from_str::<Value>(&raw) {
+            let mut paths = HashSet::new();
+            collect_media_paths(&json, &mut paths);
+            for p in paths {
+                if let Some(fname) = Path::new(&p).file_name().and_then(|s| s.to_str()) {
+                    referenced_names.insert(fname.to_lowercase());
+                }
+            }
+        }
+    }
+
+    let mut removed = 0;
+    if let Ok(entries) = fs::read_dir(&mdir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_file() {
+                if let Some(fname) = path.file_name().and_then(|s| s.to_str()) {
+                    if !referenced_names.contains(&fname.to_lowercase()) && fs::remove_file(&path).is_ok()
+                    {
+                        removed += 1;
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(removed)
+}
+
+#[tauri::command]
+pub fn run_media_cleanup(app: AppHandle, db: State<'_, DbState>) -> Result<usize, String> {
+    let conn = db.0.lock().map_err(|_| "DB lock poisoned".to_string())?;
+    cleanup_orphan_media_with_conn(&app, &conn)
+}

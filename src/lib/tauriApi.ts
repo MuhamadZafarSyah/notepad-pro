@@ -1,0 +1,116 @@
+import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import type {
+  ExternalFileContent,
+  Group,
+  Note,
+  SavedMediaResult,
+  SessionState,
+  SystemFontFamily,
+  WorkspaceState,
+} from "../types/note";
+
+export const api = {
+  getWorkspaceState: () => invoke<WorkspaceState>("get_workspace_state"),
+  createGroup: (name: string) => invoke<Group>("create_group", { name }),
+  renameGroup: (id: string, name: string) => invoke<void>("rename_group", { id, name }),
+  deleteGroup: (id: string) => invoke<void>("delete_group", { id }),
+  reorderGroups: (orderedIds: string[]) => invoke<void>("reorder_groups", { orderedIds }),
+  upsertNote: (note: Note) => invoke<void>("upsert_note", { note }),
+  deleteNote: (id: string) => invoke<number>("delete_note", { id }),
+  setNoteGroup: (noteId: string, groupId: string | null) =>
+    invoke<void>("set_note_group", { noteId, groupId }),
+  setNotePinned: (noteId: string, pinned: boolean) =>
+    invoke<void>("set_note_pinned", { noteId, pinned }),
+  saveSessionState: (session: SessionState) =>
+    invoke<void>("save_session_state", { session }),
+  listSystemFonts: () => invoke<SystemFontFamily[]>("list_system_fonts"),
+  saveClipboardImage: () => invoke<SavedMediaResult | null>("save_clipboard_image"),
+  saveBase64Image: (dataUrl: string) =>
+    invoke<SavedMediaResult>("save_base64_image", { dataUrl }),
+  checkFilesExist: (paths: string[]) =>
+    invoke<Record<string, boolean>>("check_files_exist", { paths }),
+  revealInExplorer: (path: string) => invoke<void>("reveal_in_explorer", { path }),
+  runMediaCleanup: () => invoke<number>("run_media_cleanup"),
+  readExternalFile: (path: string) =>
+    invoke<ExternalFileContent>("read_external_file", { path }),
+  writeExternalFile: (path: string, format: string, content: string) =>
+    invoke<void>("write_external_file", { path, format, content }),
+  allowAssetPath: (path: string) => invoke<boolean>("allow_asset_path", { path }),
+};
+
+export function toAssetUrl(localPath: string): string {
+  return convertFileSrc(localPath);
+}
+
+const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif"]);
+const VIDEO_EXTS = new Set(["mp4", "webm", "mov", "m4v", "ogg"]);
+const NOTE_EXTS = new Set(["txt", "md", "wpnote"]);
+
+export function getExtension(filePath: string): string {
+  const idx = filePath.lastIndexOf(".");
+  return idx >= 0 ? filePath.slice(idx + 1).toLowerCase() : "";
+}
+
+export function isImagePath(filePath: string): boolean {
+  return IMAGE_EXTS.has(getExtension(filePath));
+}
+
+export function isVideoPath(filePath: string): boolean {
+  return VIDEO_EXTS.has(getExtension(filePath));
+}
+
+export function isNoteFilePath(filePath: string): boolean {
+  return NOTE_EXTS.has(getExtension(filePath));
+}
+
+export function fileNameFromPath(filePath: string): string {
+  const normalized = filePath.replace(/\\/g, "/");
+  const idx = normalized.lastIndexOf("/");
+  return idx >= 0 ? normalized.slice(idx + 1) : normalized;
+}
+
+export const EMPTY_DOC_JSON = JSON.stringify({
+  type: "doc",
+  content: [{ type: "paragraph" }],
+});
+
+interface TipTapNodeLike {
+  type?: string;
+  text?: string;
+  content?: TipTapNodeLike[];
+}
+
+export function docJsonToPlainText(contentJson: string): string {
+  try {
+    const doc = JSON.parse(contentJson) as TipTapNodeLike;
+    const lines: string[] = [];
+
+    const extractText = (node: TipTapNodeLike): string => {
+      if (node.type === "text") return node.text ?? "";
+      if (node.type === "localImage") return "[Image]";
+      if (node.type === "localVideo") return "[Video]";
+      if (!node.content) return "";
+      return node.content.map(extractText).join("");
+    };
+
+    for (const child of doc.content ?? []) {
+      lines.push(extractText(child));
+    }
+    return lines.join("\n");
+  } catch {
+    return "";
+  }
+}
+
+export function docJsonHasMedia(contentJson: string): boolean {
+  try {
+    const doc = JSON.parse(contentJson) as TipTapNodeLike;
+    const walk = (n: TipTapNodeLike): boolean => {
+      if (n.type === "localImage" || n.type === "localVideo") return true;
+      return (n.content ?? []).some(walk);
+    };
+    return walk(doc);
+  } catch {
+    return false;
+  }
+}
