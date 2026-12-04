@@ -11,6 +11,7 @@ import {
   ListOrdered,
   Music,
   Quote,
+  Sparkles,
   Table as TableIcon,
   Type,
   Video,
@@ -18,7 +19,7 @@ import {
 
 export interface SlashCommandItem {
   id: string;
-  section: "Headings" | "Basic blocks" | "Media";
+  section: "AI" | "Headings" | "Basic blocks" | "Media";
   title: string;
   description: string;
   shortcut?: string;
@@ -28,11 +29,24 @@ export interface SlashCommandItem {
 }
 
 export function buildSlashCommands(handlers: {
+  onOpenAi: (range: { from: number; to: number }) => void;
   onInsertImage: () => Promise<void>;
   onInsertVideo: () => Promise<void>;
   onInsertAudio: () => Promise<void>;
 }): SlashCommandItem[] {
   return [
+    {
+      id: "ai",
+      section: "AI",
+      title: "Ask AI",
+      description: "Write, summarize, or edit with local AI",
+      keywords: ["ai", "ask", "write", "tulis", "copilot", "spark"],
+      icon: <Sparkles className="h-4 w-4 text-[#0067c0] dark:text-[#4cc2ff]" />,
+      run: (ed, range) => {
+        ed.chain().focus().deleteRange(range).run();
+        handlers.onOpenAi({ from: range.from, to: range.from });
+      },
+    },
     {
       id: "h1",
       section: "Headings",
@@ -233,7 +247,8 @@ export const SlashCommandMenu: React.FC<SlashCommandMenuProps> = ({
     : coords.bottom + 6;
   const leftPos = Math.min(Math.max(12, coords.left), window.innerWidth - 332);
 
-  const sections: Array<"Headings" | "Basic blocks" | "Media"> = [
+  const sections: Array<"AI" | "Headings" | "Basic blocks" | "Media"> = [
+    "AI",
     "Headings",
     "Basic blocks",
     "Media",

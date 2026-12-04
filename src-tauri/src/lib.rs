@@ -1,3 +1,4 @@
+mod ai;
 mod db;
 mod fonts;
 mod fs_ops;
@@ -17,6 +18,7 @@ pub fn run() {
             let handle = app.handle();
             let db_state = db::init_db(handle)?;
             app.manage(db_state);
+            app.manage(ai::AiCancelState::default());
 
             // Allow media directory in asset protocol scope on startup
             if let Ok(data_dir) = db::app_data_dir(handle) {
@@ -50,6 +52,12 @@ pub fn run() {
             fs_ops::write_external_file,
             fs_ops::allow_asset_path,
             fs_ops::delete_external_file,
+            ai::detect_local_ai,
+            ai::start_local_ai_service,
+            ai::install_ollama_via_winget,
+            ai::pull_ollama_model,
+            ai::ai_chat_stream,
+            ai::cancel_ai_stream,
         ])
         .run(tauri::generate_context!())
         .expect("error while running WinPad");

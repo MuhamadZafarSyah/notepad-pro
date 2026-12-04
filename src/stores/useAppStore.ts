@@ -8,7 +8,8 @@ import {
   fileNameFromPath,
   getExtension,
 } from "../lib/tauriApi";
-import type { EditorStats, Group, Note, SessionState } from "../types/note";
+import { detectBestLocalAi } from "../lib/aiService";
+import type { EditorStats, Group, LocalAiStatus, Note, SessionState } from "../types/note";
 
 interface AppStore {
   initialized: boolean;
@@ -37,6 +38,13 @@ interface AppStore {
   lightboxSrc: { src: string; name: string } | null;
   editorStats: EditorStats;
   toastMessage: string | null;
+
+  aiStatus: LocalAiStatus | null;
+  aiModel: string;
+  aiCustomEndpoint: string;
+  refreshAiStatus: () => Promise<LocalAiStatus>;
+  setAiModel: (model: string) => void;
+  setAiCustomEndpoint: (endpoint: string) => void;
 
   initWorkspace: () => Promise<void>;
   persistSession: () => void;
@@ -152,6 +160,47 @@ export const useAppStore = create<AppStore>((set, get) => ({
   editorStats: { line: 1, col: 1, charCount: 0, mediaCount: 0 },
   toastMessage: null,
 
+  aiStatus: null,
+  aiModel: localStorage.getItem("winpad_ai_model") || "qwen2.5:0.5b",
+  aiCustomEndpoint: localStorage.getItem("winpad_ai_endpoint") || "",
+
+  setAiModel: (model: string) => {
+    localStorage.setItem("winpad_ai_model", model);
+    set({ aiModel: model });
+  },
+
+  setAiCustomEndpoint: (endpoint: string) => {
+    localStorage.setItem("winpad_ai_endpoint", endpoint);
+    set({ aiCustomEndpoint: endpoint });
+  },
+
+  refreshAiStatus: async () => {
+    try {
+      const status = await detectBestLocalAi(get().aiCustomEndpoint);
+      set((s) => {
+        const nextModel =
+          status.models.length > 0 && !status.models.includes(s.aiModel)
+            ? status.models[0]
+            : s.aiModel;
+        if (nextModel !== s.aiModel) {
+          localStorage.setItem("winpad_ai_model", nextModel);
+        }
+        return { aiStatus: status, aiModel: nextModel };
+      });
+      return status;
+    } catch {
+      const fallback: LocalAiStatus = {
+        provider: "none",
+        endpoint: "",
+        running: false,
+        installedCli: null,
+        models: [],
+      };
+      set({ aiStatus: fallback });
+      return fallback;
+    }
+  },
+
   showToast: (msg: string) => {
     window.clearTimeout(toastTimer);
     set({ toastMessage: msg });
@@ -215,6 +264,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         fontSize: ws.session.fontSize || 14,
       });
       get().persistSession();
+      void get().refreshAiStatus();
     } catch (err) {
       console.error("Failed to load workspace:", err);
       const fallback = makeUntitledNote();

@@ -2,6 +2,7 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import type {
   ExternalFileContent,
   Group,
+  LocalAiStatus,
   Note,
   SavedMediaResult,
   SessionState,
@@ -37,6 +38,23 @@ export const api = {
     invoke<void>("write_external_file", { path, format, content }),
   allowAssetPath: (path: string) => invoke<boolean>("allow_asset_path", { path }),
   deleteExternalFile: (path: string) => invoke<void>("delete_external_file", { path }),
+  detectLocalAi: (customEndpoint?: string) =>
+    invoke<LocalAiStatus>("detect_local_ai", {
+      customEndpoint: customEndpoint ?? null,
+    }),
+  startLocalAiService: () => invoke<LocalAiStatus>("start_local_ai_service"),
+  installOllamaViaWinget: () => invoke<LocalAiStatus>("install_ollama_via_winget"),
+  pullOllamaModel: (model: string) => invoke<LocalAiStatus>("pull_ollama_model", { model }),
+  aiChatStream: (params: {
+    requestId: string;
+    endpoint: string;
+    provider: string;
+    model: string;
+    systemPrompt: string;
+    userPrompt: string;
+  }) => invoke<string>("ai_chat_stream", params),
+  cancelAiStream: (requestId: string) =>
+    invoke<void>("cancel_ai_stream", { requestId }),
 };
 
 export function toAssetUrl(localPath: string): string {

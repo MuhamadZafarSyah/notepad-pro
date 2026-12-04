@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Download, RefreshCw, Search, Trash2, X } from "lucide-react";
+import { listen } from "@tauri-apps/api/event";
+import { ChevronDown, Download, Play, RefreshCw, Search, Sparkles, Trash2, X } from "lucide-react";
 import { useAppStore } from "../stores/useAppStore";
 import { api } from "../lib/tauriApi";
 import {
@@ -8,7 +9,13 @@ import {
   getAppVersion,
   type UpdateStatus,
 } from "../lib/updater";
-import type { FontStyleInfo, SystemFontFamily } from "../types/note";
+import type { AiPullProgress, FontStyleInfo, SystemFontFamily } from "../types/note";
+
+const RECOMMENDED_LOCAL_MODELS = [
+  { id: "qwen2.5:0.5b", label: "Qwen 2.5 (0.5B · ~398 MB)", note: "Super ringan · ID & EN" },
+  { id: "gemma3:1b", label: "Gemma 3 (1B · ~815 MB)", note: "Ringan" },
+  { id: "qwen2.5:1.5b", label: "Qwen 2.5 (1.5B · ~1.0 GB)", note: "Lebih pintar" },
+];
 
 const FONT_SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72];
 
@@ -26,6 +33,12 @@ export const SettingsModal: React.FC = () => {
     wordWrap,
     statusBarVisible,
     autoSaveOnSwitch,
+    aiStatus,
+    aiModel,
+    aiCustomEndpoint,
+    refreshAiStatus,
+    setAiModel,
+    setAiCustomEndpoint,
     updateSettings,
     showToast,
   } = useAppStore();
@@ -37,12 +50,15 @@ export const SettingsModal: React.FC = () => {
   const [cleaning, setCleaning] = useState(false);
   const [appVersion, setAppVersion] = useState("1.0.0");
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ state: "idle" });
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiPullStatus, setAiPullStatus] = useState<AiPullProgress | null>(null);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!settingsOpen) return;
     void getAppVersion().then(setAppVersion);
+    void refreshAiStatus();
     if (cachedSystemFonts && cachedSystemFonts.length > 0) {
       setFonts(cachedSystemFonts);
       return;
@@ -69,6 +85,70 @@ export const SettingsModal: React.FC = () => {
     window.addEventListener("mousedown", onOutside);
     return () => window.removeEventListener("mousedown", onOutside);
   }, []);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    let unlisten: (() => void) | undefined;
+    void listen<AiPullProgress>("ai-pull-progress", (ev) => {
+      setAiPullStatus(ev.payload);
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, [settingsOpen]);
+
+  const handleInstallOllama = async () => {
+    setAiBusy(true);
+    setAiPullStatus({
+      status: "Installing Ollama via winget...",
+      percent: null,
+      detail: "Please wait",
+      done: false,
+    });
+    try {
+      await api.installOllamaViaWinget();
+      await refreshAiStatus();
+      showToast("Ollama installed and started! Now pick a compact model below.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAiBusy(false);
+      setAiPullStatus(null);
+    }
+  };
+
+  const handleStartAi = async () => {
+    setAiBusy(true);
+    try {
+      await api.startLocalAiService();
+      await refreshAiStatus();
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const handlePullModel = async (modelId: string) => {
+    setAiBusy(true);
+    setAiPullStatus({
+      status: `Preparing ${modelId}...`,
+      percent: null,
+      detail: null,
+      done: false,
+    });
+    try {
+      await api.pullOllamaModel(modelId);
+      setAiModel(modelId);
+      await refreshAiStatus();
+      showToast(`Model ${modelId} is ready!`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAiBusy(false);
+      setAiPullStatus(null);
+    }
+  };
 
   const filteredFonts = useMemo(() => {
     const q = fontSearch.trim().toLowerCase();
@@ -574,6 +654,166 @@ export const SettingsModal: React.FC = () => {
                 />
               </div>
             )}
+          </div>
+
+          {/* Local AI (Offline, No API Key) */}
+          <div
+            className="space-y-3 rounded-lg border px-4 py-3"
+            style={{ backgroundColor: "var(--np-canvas)", borderColor: "var(--np-border)" }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-1.5 font-medium">
+                  <Sparkles className="h-3.5 w-3.5 text-[#0067c0] dark:text-[#4cc2ff]" />
+                  <span>Local AI (Offline · No API Key)</span>
+                </div>
+                <div className="text-[11.5px]" style={{ color: "var(--np-muted)" }}>
+                  {aiStatus?.running
+                    ? `Connected: ${aiStatus.provider} (${aiStatus.models.length} model${
+                        aiStatus.models.length === 1 ? "" : "s"
+                      })`
+                    : aiStatus?.installedCli
+                    ? `Installed (${aiStatus.installedCli}) — service not running`
+                    : "Not installed yet (supports Ollama, Foundry Local, LM Studio)"}
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={aiBusy}
+                  onClick={() => void refreshAiStatus()}
+                  title="Re-detect local AI"
+                  className="rounded-md border p-1.5 hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/10"
+                  style={{ borderColor: "var(--np-border)" }}
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${aiBusy ? "animate-spin" : ""}`} />
+                </button>
+
+                {!aiStatus?.running && aiStatus?.installedCli && (
+                  <button
+                    type="button"
+                    disabled={aiBusy}
+                    onClick={handleStartAi}
+                    className="flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[12px] font-medium text-white"
+                    style={{ backgroundColor: "var(--np-accent)" }}
+                  >
+                    <Play className="h-3 w-3 fill-current" />
+                    Start
+                  </button>
+                )}
+
+                {!aiStatus?.running && !aiStatus?.installedCli && (
+                  <button
+                    type="button"
+                    disabled={aiBusy}
+                    onClick={handleInstallOllama}
+                    className="flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[12px] font-medium text-white disabled:opacity-50"
+                    style={{ backgroundColor: "var(--np-accent)" }}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Install Ollama
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Active model selector if models exist */}
+            {aiStatus?.running && aiStatus.models.length > 0 && (
+              <div className="flex items-center justify-between gap-2 text-[12.5px]">
+                <span style={{ color: "var(--np-muted)" }}>Active model</span>
+                <select
+                  value={aiModel}
+                  onChange={(e) => setAiModel(e.target.value)}
+                  className="max-w-[240px] rounded-md border px-2.5 py-1 text-[12px] outline-none"
+                  style={{
+                    backgroundColor: "var(--np-surface)",
+                    borderColor: "var(--np-border)",
+                  }}
+                >
+                  {aiStatus.models.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Quick compact model downloader for Ollama */}
+            {(aiStatus?.provider === "ollama" || aiStatus?.installedCli === "ollama") && (
+              <div>
+                <div className="mb-1.5 text-[11.5px]" style={{ color: "var(--np-muted)" }}>
+                  Download compact model (ideal for RTX 3050 / 16 GB RAM):
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {RECOMMENDED_LOCAL_MODELS.map((m) => {
+                    const installed = aiStatus?.models.some((x) => x.startsWith(m.id));
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        disabled={aiBusy}
+                        onClick={() =>
+                          installed ? setAiModel(m.id) : void handlePullModel(m.id)
+                        }
+                        className="rounded-md border px-2 py-1 text-[11px] hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/10"
+                        style={{ borderColor: "var(--np-border)" }}
+                      >
+                        {installed ? `✓ ${m.label}` : `↓ ${m.label}`}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {aiPullStatus && (
+              <div className="space-y-1.5 rounded-md border p-2 text-[11.5px]" style={{ borderColor: "var(--np-border)", backgroundColor: "var(--np-surface)" }}>
+                <div className="flex items-center justify-between gap-2 opacity-85">
+                  <span className="truncate font-medium">{aiPullStatus.status}</span>
+                  <span className="shrink-0 tabular-nums opacity-75">
+                    {aiPullStatus.detail ? `${aiPullStatus.detail}` : ""}
+                    {aiPullStatus.percent !== null
+                      ? `${aiPullStatus.detail ? " · " : ""}${aiPullStatus.percent}%`
+                      : ""}
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+                  {aiPullStatus.percent !== null ? (
+                    <div
+                      className="h-full transition-all duration-150"
+                      style={{
+                        width: `${aiPullStatus.percent}%`,
+                        backgroundColor: "var(--np-accent)",
+                      }}
+                    />
+                  ) : (
+                    <div
+                      className="winpad-progress-indeterminate h-full rounded-full"
+                      style={{ backgroundColor: "var(--np-accent)" }}
+                    />
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Optional Custom Endpoint */}
+            <div className="flex items-center justify-between gap-2 text-[12px]">
+              <span style={{ color: "var(--np-muted)" }}>Custom endpoint</span>
+              <input
+                type="text"
+                placeholder="http://127.0.0.1:11434"
+                value={aiCustomEndpoint}
+                onChange={(e) => setAiCustomEndpoint(e.target.value)}
+                onBlur={() => void refreshAiStatus()}
+                className="w-[240px] rounded-md border px-2.5 py-1 text-[11.5px] outline-none"
+                style={{
+                  backgroundColor: "var(--np-surface)",
+                  borderColor: "var(--np-border)",
+                }}
+              />
+            </div>
           </div>
         </div>
       </div>

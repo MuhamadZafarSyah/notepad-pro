@@ -26,6 +26,8 @@ import {
   type SlashCommandItem,
 } from "./SlashCommandMenu";
 import { SelectionBubbleMenu } from "./SelectionBubbleMenu";
+import { AiPromptBar, type AiRequestContext } from "./AiPromptBar";
+import type { AiPresetId } from "../../lib/aiService";
 import {
   api,
   EMPTY_DOC_JSON,
@@ -96,16 +98,19 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       coords: { left: 0, top: 0, bottom: 0 },
     });
     const [slashIndex, setSlashIndex] = useState(0);
+    const [aiRequest, setAiRequest] = useState<AiRequestContext | null>(null);
     const slashStateRef = useRef(slashState);
     slashStateRef.current = slashState;
     const slashIndexRef = useRef(slashIndex);
     slashIndexRef.current = slashIndex;
 
     const pickerRefs = useRef<{
+      openAi: (range: { from: number; to: number }) => void;
       insertImage: () => Promise<void>;
       insertVideo: () => Promise<void>;
       insertAudio: () => Promise<void>;
     }>({
+      openAi: () => {},
       insertImage: async () => {},
       insertVideo: async () => {},
       insertAudio: async () => {},
@@ -114,6 +119,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
     const slashCommands = React.useMemo(
       () =>
         buildSlashCommands({
+          onOpenAi: (range) => pickerRefs.current.openAi(range),
           onInsertImage: () => pickerRefs.current.insertImage(),
           onInsertVideo: () => pickerRefs.current.insertVideo(),
           onInsertAudio: () => pickerRefs.current.insertAudio(),
@@ -600,11 +606,44 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       }
     }, [editor, insertAudioPath]);
 
+    const openAiFromSlash = useCallback(
+      (range: { from: number; to: number }) => {
+        if (!editor) return;
+        const coords = editor.view.coordsAtPos(range.from);
+        setAiRequest({
+          open: true,
+          coords: { left: coords.left, top: coords.top, bottom: coords.bottom },
+          range,
+          selectedText: "",
+          initialPreset: "custom",
+        });
+      },
+      [editor]
+    );
+
+    const openAiFromSelection = useCallback(
+      (presetId: AiPresetId) => {
+        if (!editor) return;
+        const { from, to } = editor.state.selection;
+        const selectedText = editor.state.doc.textBetween(from, to, "\n");
+        const coords = editor.view.coordsAtPos(from);
+        setAiRequest({
+          open: true,
+          coords: { left: coords.left, top: coords.top, bottom: coords.bottom },
+          range: { from, to },
+          selectedText,
+          initialPreset: presetId,
+        });
+      },
+      [editor]
+    );
+
     useEffect(() => {
+      pickerRefs.current.openAi = openAiFromSlash;
       pickerRefs.current.insertImage = insertImageFromPicker;
       pickerRefs.current.insertVideo = insertVideoFromPicker;
       pickerRefs.current.insertAudio = insertAudioFromPicker;
-    }, [insertAudioFromPicker, insertImageFromPicker, insertVideoFromPicker]);
+    }, [insertAudioFromPicker, insertImageFromPicker, insertVideoFromPicker, openAiFromSlash]);
 
     const pasteImageFromClipboard = useCallback(async () => {
       if (!editor) return;
@@ -674,9 +713,18 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             fontSize: `${effectiveFontSize}px`,
           }}
         >
-          <SelectionBubbleMenu editor={editor} />
+          <SelectionBubbleMenu editor={editor} onTriggerAi={openAiFromSelection} />
           <EditorContent editor={editor} />
         </div>
+
+        <AiPromptBar
+          editor={editor}
+          request={aiRequest}
+          onClose={() => {
+            setAiRequest(null);
+            editor?.commands.focus();
+          }}
+        />
 
         <SlashCommandMenu
           open={slashState.open}

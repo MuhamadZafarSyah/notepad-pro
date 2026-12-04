@@ -77,3 +77,24 @@ export interface EditorStats {
   charCount: number;
   mediaCount: number;
 }
+
+export interface LocalAiStatus {
+  provider: "ollama" | "foundry" | "lmstudio" | "custom" | "webview" | "none" | string;
+  endpoint: string;
+  running: boolean;
+  installedCli: string | null;
+  models: string[];
+}
+
+export interface AiStreamEvent {
+  requestId: string;
+  delta: string;
+  done: boolean;
+}
+
+export interface AiPullProgress {
+  status: string;
+  percent: number | null;
+  detail: string | null;
+  done: boolean;
+}

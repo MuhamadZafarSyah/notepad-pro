@@ -4925,6 +4925,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "image",
+ "reqwest",
  "rusqlite",
  "serde",
  "serde_json",
@@ -4934,6 +4935,7 @@ dependencies = [
  "tauri-plugin-fs",
  "tauri-plugin-process",
  "tauri-plugin-updater",
+ "tokio",
  "uuid",
  "windows",
 ]

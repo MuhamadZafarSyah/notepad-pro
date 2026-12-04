@@ -270,6 +270,20 @@ body,
   outline: 1.5px solid #f97316;
 }
 
+@keyframes winpad-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.winpad-progress-indeterminate {
+  width: 40%;
+  animation: winpad-indeterminate 1.2s ease-in-out infinite;
+}
+
 @page {
   size: auto;
   margin: 0;

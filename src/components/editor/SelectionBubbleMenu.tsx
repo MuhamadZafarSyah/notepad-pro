@@ -12,12 +12,15 @@ import {
   Link2,
   Plus,
   RemoveFormatting,
+  Sparkles,
   Trash2,
   Type,
 } from "lucide-react";
+import { AI_PRESETS, type AiPresetId } from "../../lib/aiService";
 
 interface SelectionBubbleMenuProps {
   editor: Editor | null;
+  onTriggerAi: (presetId: AiPresetId) => void;
 }
 
 const TEXT_COLORS = [
@@ -39,8 +42,11 @@ const HIGHLIGHT_COLORS = [
   { label: "Purple", value: "rgba(168, 85, 247, 0.25)" },
 ];
 
-export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({ editor }) => {
-  const [subMenu, setSubMenu] = useState<"block" | "color" | "link" | null>(null);
+export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({
+  editor,
+  onTriggerAi,
+}) => {
+  const [subMenu, setSubMenu] = useState<"ai" | "block" | "color" | "link" | null>(null);
   const [linkInput, setLinkInput] = useState("");
 
   if (!editor) return null;
@@ -114,6 +120,57 @@ export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({ editor
           color: "var(--np-text)",
         }}
       >
+        {/* Local AI Actions (BlockNote-style) */}
+        <div className="relative">
+          <button
+            type="button"
+            title="Ask Local AI"
+            onClick={() => setSubMenu(subMenu === "ai" ? null : "ai")}
+            className={`${btnClass(subMenu === "ai")} gap-1 px-2 text-[12px] font-medium`}
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[#0067c0] dark:text-[#4cc2ff]" />
+            <span>AI</span>
+          </button>
+
+          {subMenu === "ai" && (
+            <div
+              className="absolute top-full left-0 z-50 mt-1.5 w-52 rounded-xl border p-1 shadow-2xl"
+              style={{
+                backgroundColor: "var(--np-surface)",
+                borderColor: "var(--np-border)",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setSubMenu(null);
+                  onTriggerAi("custom");
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] font-medium hover:bg-black/6 dark:hover:bg-white/10"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#0067c0] dark:text-[#4cc2ff]" />
+                <span>Ask AI anything...</span>
+              </button>
+              <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
+              {AI_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setSubMenu(null);
+                    onTriggerAi(p.id);
+                  }}
+                  className="w-full rounded-md px-2.5 py-1.5 text-left text-[12px] hover:bg-black/5 dark:hover:bg-white/8"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <span className="mx-0.5 h-4 w-px bg-current opacity-15" />
+
         {/* Block Type Switcher */}
         <div className="relative">
           <button

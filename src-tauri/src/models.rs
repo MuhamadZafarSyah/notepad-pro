@@ -116,3 +116,30 @@ pub struct SystemFontFamily {
     pub family: String,
     pub styles: Vec<FontStyleInfo>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalAiStatus {
+    pub provider: String,
+    pub endpoint: String,
+    pub running: bool,
+    pub installed_cli: Option<String>,
+    pub models: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiStreamEvent {
+    pub request_id: String,
+    pub delta: String,
+    pub done: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiPullProgress {
+    pub status: String,
+    pub percent: Option<u8>,
+    pub detail: Option<String>,
+    pub done: bool,
+}
