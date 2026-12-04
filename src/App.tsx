@@ -216,7 +216,7 @@ export const App: React.FC = () => {
         onInsertTimestamp={() => editorRef.current?.insertTimestamp()}
       />
 
-      <div className="print-scroll-reset flex min-h-0 flex-1 overflow-hidden">
+      <div className="print-scroll-reset relative flex min-h-0 flex-1 overflow-hidden">
         <SidebarGroups />
         <NoteEditor
           ref={editorRef}

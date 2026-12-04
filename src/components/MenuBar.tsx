@@ -13,6 +13,7 @@ import {
   ListOrdered,
   Music,
   Paintbrush,
+  Paperclip,
   RemoveFormatting,
   Settings,
   Table as TableIcon,
@@ -43,6 +44,7 @@ type MenuKey =
   | "lists"
   | "link"
   | "table"
+  | "attach"
   | null;
 
 interface TextStyleOption {
@@ -750,35 +752,59 @@ export const MenuBar: React.FC<MenuBarProps> = ({
         </div>
       )}
 
-      {/* Right: Quick media upload + Settings gear */}
+      {/* Right: Single clean Attach Media dropdown + Settings gear */}
       <div className="flex shrink-0 items-center gap-0.5">
-        <button
-          type="button"
-          onClick={onInsertImage}
-          title="Embed Image from Computer"
-          className="flex h-7 w-7 items-center justify-center rounded hover:bg-black/5 dark:hover:bg-white/10"
-          style={{ color: "var(--np-muted)" }}
-        >
-          <ImagePlus className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={onInsertVideo}
-          title="Embed Video from Computer"
-          className="flex h-7 w-7 items-center justify-center rounded hover:bg-black/5 dark:hover:bg-white/10"
-          style={{ color: "var(--np-muted)" }}
-        >
-          <Video className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={onInsertAudio}
-          title="Embed Audio from Computer"
-          className="flex h-7 w-7 items-center justify-center rounded hover:bg-black/5 dark:hover:bg-white/10"
-          style={{ color: "var(--np-muted)" }}
-        >
-          <Music className="h-3.5 w-3.5" />
-        </button>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setOpenMenu(openMenu === "attach" ? null : "attach")}
+            title="Attach media"
+            className={`flex h-7 w-7 items-center justify-center rounded transition-colors ${
+              openMenu === "attach"
+                ? "bg-black/10 dark:bg-white/15"
+                : "hover:bg-black/5 dark:hover:bg-white/10"
+            }`}
+            style={{ color: "var(--np-muted)" }}
+          >
+            <Paperclip className="h-3.5 w-3.5" />
+          </button>
+
+          {openMenu === "attach" && (
+            <div
+              className="absolute top-full right-0 z-50 mt-1 w-48 rounded-lg border p-1 shadow-xl"
+              style={{
+                backgroundColor: "var(--np-surface)",
+                borderColor: "var(--np-border)",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => runAndClose(onInsertImage)}
+                className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-[12.5px] hover:bg-black/5 dark:hover:bg-white/10"
+              >
+                <ImagePlus className="h-3.5 w-3.5 opacity-75" />
+                <span>Image...</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => runAndClose(onInsertVideo)}
+                className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-[12.5px] hover:bg-black/5 dark:hover:bg-white/10"
+              >
+                <Video className="h-3.5 w-3.5 opacity-75" />
+                <span>Video...</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => runAndClose(onInsertAudio)}
+                className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-[12.5px] hover:bg-black/5 dark:hover:bg-white/10"
+              >
+                <Music className="h-3.5 w-3.5 opacity-75" />
+                <span>Audio...</span>
+              </button>
+            </div>
+          )}
+        </div>
+
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}

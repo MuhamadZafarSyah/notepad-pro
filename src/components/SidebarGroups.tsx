@@ -2,14 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronRight,
-  Folder,
   FolderPlus,
   GripVertical,
   Pin,
   Plus,
   Search,
   Trash2,
-  FileText,
   Film,
   Edit2,
 } from "lucide-react";
@@ -46,6 +44,7 @@ export const SidebarGroups: React.FC = () => {
     renameNoteTitle,
   } = useAppStore();
 
+  const [hoverPeek, setHoverPeek] = useState(false);
   const [search, setSearch] = useState("");
   const [newGroupName, setNewGroupName] = useState("");
   const [addingGroup, setAddingGroup] = useState(false);
@@ -55,13 +54,15 @@ export const SidebarGroups: React.FC = () => {
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingNoteText, setEditingNoteText] = useState("");
 
-  // Pointer-based drag & drop state (works reliably in Tauri WebView2 even with dragDropEnabled: true)
   const [activeDrag, setActiveDrag] = useState<{
     payload: DragPayload;
     x: number;
     y: number;
   } | null>(null);
   const [hoverDropId, setHoverDropId] = useState<string | null>(null);
+
+  const sidebarRef = useRef<HTMLElement>(null);
+  const closePeekTimerRef = useRef<number | undefined>(undefined);
   const activeDragRef = useRef<{
     payload: DragPayload;
     x: number;
@@ -73,6 +74,36 @@ export const SidebarGroups: React.FC = () => {
     startY: number;
   } | null>(null);
   const suppressNextClickRef = useRef(false);
+
+  const isVisible = sidebarOpen || hoverPeek;
+  const isFloatingPeek = !sidebarOpen && hoverPeek;
+
+  useEffect(() => {
+    if (sidebarOpen) {
+      window.clearTimeout(closePeekTimerRef.current);
+      setHoverPeek(false);
+    }
+  }, [sidebarOpen]);
+
+  const scheduleClosePeek = () => {
+    if (sidebarOpen) return;
+    window.clearTimeout(closePeekTimerRef.current);
+    closePeekTimerRef.current = window.setTimeout(() => {
+      if (activeDragRef.current) return;
+      if (
+        sidebarRef.current &&
+        document.activeElement &&
+        sidebarRef.current.contains(document.activeElement)
+      ) {
+        return;
+      }
+      setHoverPeek(false);
+    }, 180);
+  };
+
+  const cancelClosePeek = () => {
+    window.clearTimeout(closePeekTimerRef.current);
+  };
 
   const filteredNotes = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -169,8 +200,6 @@ export const SidebarGroups: React.FC = () => {
     };
   }, [assignNoteGroup, reorderGroups]);
 
-  if (!sidebarOpen) return null;
-
   const ungroupedNotes = sortPinnedFirst(filteredNotes.filter((n) => !n.groupId));
 
   const handleCreateGroup = async (e: React.FormEvent) => {
@@ -215,20 +244,23 @@ export const SidebarGroups: React.FC = () => {
           if (suppressNextClickRef.current) return;
           openNoteInTab(note.id);
         }}
-        className={`group flex cursor-pointer items-center justify-between gap-1.5 rounded-md px-2 py-1.5 text-[12.5px] transition-colors ${
+        className={`group relative flex cursor-pointer items-center justify-between gap-1.5 rounded-md px-2.5 py-1.5 text-[12.5px] transition-colors ${
           isBeingDragged ? "opacity-40" : ""
         } ${
           isActive
-            ? "bg-[#0067c0]/12 font-medium text-[#0067c0] dark:bg-[#4cc2ff]/15 dark:text-[#4cc2ff]"
-            : "hover:bg-black/5 dark:hover:bg-white/5"
+            ? "bg-black/7 font-medium dark:bg-white/10"
+            : "opacity-80 hover:bg-black/4 hover:opacity-100 dark:hover:bg-white/6"
         }`}
       >
+        {isActive && (
+          <span
+            className="absolute top-1.5 bottom-1.5 left-0.5 w-[2.5px] rounded-full"
+            style={{ backgroundColor: "var(--np-accent)" }}
+          />
+        )}
+
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          {hasMedia ? (
-            <Film className="h-3.5 w-3.5 shrink-0 opacity-75" />
-          ) : (
-            <FileText className="h-3.5 w-3.5 shrink-0 opacity-65" />
-          )}
+          {hasMedia && <Film className="h-3 w-3 shrink-0 opacity-50" />}
 
           {isEditing ? (
             <input
@@ -248,12 +280,8 @@ export const SidebarGroups: React.FC = () => {
                   setEditingNoteId(null);
                 }
               }}
-              className="w-full rounded border px-1 py-0.5 text-[12px] outline-none"
-              style={{
-                backgroundColor: "var(--np-canvas)",
-                borderColor: "var(--np-accent)",
-                color: "var(--np-text)",
-              }}
+              className="w-full rounded bg-black/5 px-1.5 py-0.5 text-[12px] outline-none dark:bg-white/10"
+              style={{ color: "var(--np-text)" }}
             />
           ) : (
             <span
@@ -272,41 +300,42 @@ export const SidebarGroups: React.FC = () => {
         <div className="flex shrink-0 items-center gap-0.5">
           <button
             type="button"
-            title="Rename note"
+            title="Rename"
             onClick={(e) => {
               e.stopPropagation();
               setEditingNoteId(note.id);
               setEditingNoteText(note.title);
             }}
-            className="hidden rounded p-0.5 opacity-80 hover:bg-black/10 group-hover:block dark:hover:bg-white/15"
+            className="hidden rounded p-0.5 opacity-60 hover:bg-black/10 hover:opacity-100 group-hover:block dark:hover:bg-white/15"
           >
             <Edit2 className="h-3 w-3" />
           </button>
 
           <button
             type="button"
-            title={note.pinned ? "Unpin" : "Pin to top of group"}
+            title={note.pinned ? "Unpin" : "Pin"}
             onClick={(e) => {
               e.stopPropagation();
               void togglePinNote(note.id);
             }}
             className={`rounded p-0.5 transition-opacity hover:bg-black/10 dark:hover:bg-white/15 ${
               note.pinned
-                ? "opacity-100 text-[#0067c0] dark:text-[#4cc2ff]"
-                : "opacity-0 group-hover:opacity-80"
+                ? "opacity-90"
+                : "opacity-0 group-hover:opacity-60 hover:!opacity-100"
             }`}
+            style={note.pinned ? { color: "var(--np-accent)" } : undefined}
           >
             <Pin className={`h-3 w-3 ${note.pinned ? "fill-current" : ""}`} />
           </button>
 
           <button
             type="button"
-            title="Delete note"
+            title="Delete"
             onClick={(e) => {
               e.stopPropagation();
               void deleteNotePermanently(note.id);
             }}
-            className="hidden rounded p-0.5 text-red-500 hover:bg-red-500/15 group-hover:block"
+            className="hidden rounded p-0.5 opacity-60 hover:bg-red-500/15 hover:text-red-500 hover:opacity-100 group-hover:block"
           >
             <Trash2 className="h-3 w-3" />
           </button>
@@ -316,260 +345,249 @@ export const SidebarGroups: React.FC = () => {
   };
 
   return (
-    <aside
-      className="no-print flex h-full w-[205px] shrink-0 flex-col border-r select-none sm:w-[245px]"
-      style={{
-        backgroundColor: "var(--np-chrome)",
-        borderColor: "var(--np-border)",
-        color: "var(--np-text)",
-      }}
-    >
-      {/* Header + New Group */}
-      <div className="flex items-center justify-between px-3 pt-2.5 pb-1.5">
-        <span
-          className="text-[11px] font-semibold tracking-wider uppercase"
-          style={{ color: "var(--np-muted)" }}
-        >
-          Files & Groups
-        </span>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setAddingGroup((v) => !v)}
-            title="New Group"
-            className="rounded p-1 hover:bg-black/5 dark:hover:bg-white/10"
-          >
-            <FolderPlus className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void createNewTab()}
-            title="New Note (Ctrl+T)"
-            className="rounded p-1 hover:bg-black/5 dark:hover:bg-white/10"
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </div>
-
-      {/* Search */}
-      <div className="px-2.5 pb-2">
+    <>
+      {/* Invisible left-edge hover trigger when sidebar is collapsed */}
+      {!sidebarOpen && (
         <div
-          className="flex items-center gap-1.5 rounded-md border px-2 py-1"
-          style={{
-            backgroundColor: "var(--np-canvas)",
-            borderColor: "var(--np-border)",
+          onMouseEnter={() => {
+            cancelClosePeek();
+            setHoverPeek(true);
           }}
-        >
-          <Search className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--np-muted)" }} />
-          <input
-            type="text"
-            placeholder="Search notes..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-transparent text-[12px] outline-none"
-            style={{ color: "var(--np-text)" }}
-          />
-        </div>
-      </div>
-
-      {/* Inline Add Group Input */}
-      {addingGroup && (
-        <form onSubmit={handleCreateGroup} className="px-2.5 pb-2">
-          <input
-            autoFocus
-            type="text"
-            placeholder="Group name..."
-            value={newGroupName}
-            onChange={(e) => setNewGroupName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setAddingGroup(false);
-            }}
-            className="w-full rounded-md border px-2 py-1 text-[12px] outline-none"
-            style={{
-              backgroundColor: "var(--np-canvas)",
-              borderColor: "var(--np-accent)",
-              color: "var(--np-text)",
-            }}
-          />
-        </form>
+          className="no-print absolute top-0 bottom-0 left-0 z-30 w-[10px]"
+        />
       )}
 
-      {/* Groups & Notes Tree */}
-      <div className="flex-1 space-y-2.5 overflow-y-auto px-2 pb-3">
-        {groups.map((group) => {
-          const groupNotes = sortPinnedFirst(
-            filteredNotes.filter((n) => n.groupId === group.id)
-          );
-          const isCollapsed = !!collapsedGroups[group.id];
-          const isEditingThis = editingGroupId === group.id;
-          const isDropTarget = hoverDropId === group.id;
-
-          return (
-            <div
-              key={group.id}
-              data-drop-group={group.id}
-              className={`rounded-md transition-colors ${
-                isDropTarget
-                  ? "bg-[#0067c0]/12 ring-1 ring-[#0067c0]/60 dark:bg-[#4cc2ff]/12 dark:ring-[#4cc2ff]/60"
-                  : ""
-              }`}
-            >
-              <div
-                onPointerDown={(e) => {
-                  const target = e.target as HTMLElement;
-                  if (target.closest("[data-group-grip]") && !isEditingThis) {
-                    e.stopPropagation();
-                    dragPendingRef.current = {
-                      payload: { kind: "group", id: group.id, label: group.name },
-                      startX: e.clientX,
-                      startY: e.clientY,
-                    };
-                  }
-                }}
-                className="group flex items-center justify-between rounded px-1 py-1 hover:bg-black/5 dark:hover:bg-white/5"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-1">
-                  <span
-                    data-group-grip
-                    title="Drag to reorder group"
-                    className="flex h-4 w-3.5 shrink-0 cursor-grab items-center justify-center opacity-0 transition-opacity group-hover:opacity-55"
-                  >
-                    <GripVertical className="h-3 w-3" />
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCollapsedGroups((c) => ({ ...c, [group.id]: !c[group.id] }))
-                    }
-                    className="flex min-w-0 flex-1 items-center gap-1 text-left text-[12px] font-medium"
-                  >
-                    {isCollapsed ? (
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-70" />
-                    ) : (
-                      <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" />
-                    )}
-                    <Folder className="h-3.5 w-3.5 shrink-0 text-[#0067c0] dark:text-[#4cc2ff]" />
-                    {isEditingThis ? (
-                      <input
-                        autoFocus
-                        value={editingGroupText}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => setEditingGroupText(e.target.value)}
-                        onBlur={() => {
-                          if (editingGroupText.trim()) {
-                            void renameGroup(group.id, editingGroupText);
-                          }
-                          setEditingGroupId(null);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && editingGroupText.trim()) {
-                            void renameGroup(group.id, editingGroupText);
-                            setEditingGroupId(null);
-                          } else if (e.key === "Escape") {
-                            setEditingGroupId(null);
-                          }
-                        }}
-                        className="w-full rounded border px-1 text-[12px] outline-none"
-                        style={{
-                          backgroundColor: "var(--np-canvas)",
-                          borderColor: "var(--np-accent)",
-                        }}
-                      />
-                    ) : (
-                      <span className="truncate">{group.name}</span>
-                    )}
-                    <span className="ml-1 text-[10.5px]" style={{ color: "var(--np-muted)" }}>
-                      ({groupNotes.length})
-                    </span>
-                  </button>
-                </div>
-
-                <div className="hidden items-center gap-0.5 group-hover:flex">
-                  <button
-                    type="button"
-                    title="New note in group"
-                    onClick={() => void createNewTab(group.id)}
-                    className="rounded p-0.5 hover:bg-black/10 dark:hover:bg-white/15"
-                  >
-                    <Plus className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Rename group"
-                    onClick={() => {
-                      setEditingGroupId(group.id);
-                      setEditingGroupText(group.name);
-                    }}
-                    className="rounded p-0.5 hover:bg-black/10 dark:hover:bg-white/15"
-                  >
-                    <Edit2 className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Delete group"
-                    onClick={() => void deleteGroup(group.id)}
-                    className="rounded p-0.5 text-red-500 hover:bg-red-500/15"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
-
-              {!isCollapsed && (
-                <div className="mt-0.5 space-y-0.5 pl-4">
-                  {groupNotes.length === 0 ? (
-                    <div
-                      className="px-2 py-1 text-[11px] italic"
-                      style={{ color: "var(--np-muted)" }}
-                    >
-                      Drag notes here
-                    </div>
-                  ) : (
-                    groupNotes.map(renderNoteRow)
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
-
-        {/* Ungrouped */}
-        <div
-          data-drop-group="__ungrouped__"
-          className={`min-h-[48px] rounded-md p-1 transition-colors ${
-            hoverDropId === "__ungrouped__"
-              ? "bg-black/8 ring-1 ring-black/20 dark:bg-white/10 dark:ring-white/25"
-              : ""
+      {isVisible && (
+        <aside
+          ref={sidebarRef}
+          onMouseEnter={cancelClosePeek}
+          onMouseLeave={scheduleClosePeek}
+          className={`no-print flex h-full w-[220px] shrink-0 flex-col border-r select-none sm:w-[235px] ${
+            isFloatingPeek
+              ? "absolute top-0 bottom-0 left-0 z-40 shadow-2xl"
+              : "relative"
           }`}
-        >
-          <div className="mb-1 px-1 text-[11px] font-medium" style={{ color: "var(--np-muted)" }}>
-            {groups.length > 0 ? "Ungrouped Notes" : "All Notes"}
-          </div>
-          <div className="space-y-0.5">{ungroupedNotes.map(renderNoteRow)}</div>
-        </div>
-      </div>
-
-      {/* Floating drag ghost */}
-      {activeDrag && (
-        <div
-          className="pointer-events-none fixed z-50 flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[12px] font-medium shadow-xl"
           style={{
-            top: activeDrag.y + 10,
-            left: activeDrag.x + 12,
-            backgroundColor: "var(--np-surface)",
-            borderColor: "var(--np-accent)",
+            backgroundColor: "var(--np-chrome)",
+            borderColor: "var(--np-border)",
             color: "var(--np-text)",
           }}
         >
-          {activeDrag.payload.kind === "group" ? (
-            <Folder className="h-3.5 w-3.5 text-[#0067c0] dark:text-[#4cc2ff]" />
-          ) : (
-            <FileText className="h-3.5 w-3.5 opacity-80" />
+          {/* Minimal header */}
+          <div className="flex items-center justify-between px-3 pt-2.5 pb-1.5">
+            <span className="text-[12px] font-medium opacity-70">Notes</span>
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => setAddingGroup((v) => !v)}
+                title="New Group"
+                className="rounded p-1 opacity-70 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
+              >
+                <FolderPlus className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void createNewTab()}
+                title="New Note (Ctrl+T)"
+                className="rounded p-1 opacity-70 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Soft borderless search */}
+          <div className="px-2.5 pb-2">
+            <div className="flex items-center gap-1.5 rounded-md bg-black/5 px-2.5 py-1 dark:bg-white/6">
+              <Search className="h-3.5 w-3.5 shrink-0 opacity-45" />
+              <input
+                type="text"
+                placeholder="Search..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onBlur={scheduleClosePeek}
+                className="w-full bg-transparent text-[12px] outline-none placeholder:opacity-55"
+                style={{ color: "var(--np-text)" }}
+              />
+            </div>
+          </div>
+
+          {/* Inline Add Group Input */}
+          {addingGroup && (
+            <form onSubmit={handleCreateGroup} className="px-2.5 pb-2">
+              <input
+                autoFocus
+                type="text"
+                placeholder="Group name..."
+                value={newGroupName}
+                onChange={(e) => setNewGroupName(e.target.value)}
+                onBlur={() => {
+                  if (!newGroupName.trim()) setAddingGroup(false);
+                  scheduleClosePeek();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setAddingGroup(false);
+                }}
+                className="w-full rounded-md bg-black/5 px-2.5 py-1 text-[12px] outline-none ring-1 ring-[#0067c0]/50 dark:bg-white/8 dark:ring-[#4cc2ff]/50"
+                style={{ color: "var(--np-text)" }}
+              />
+            </form>
           )}
-          <span className="max-w-[160px] truncate">{activeDrag.payload.label}</span>
-        </div>
+
+          {/* Groups & Notes */}
+          <div className="flex-1 space-y-2 overflow-y-auto px-2 pb-3">
+            {groups.map((group) => {
+              const groupNotes = sortPinnedFirst(
+                filteredNotes.filter((n) => n.groupId === group.id)
+              );
+              const isCollapsed = !!collapsedGroups[group.id];
+              const isEditingThis = editingGroupId === group.id;
+              const isDropTarget = hoverDropId === group.id;
+
+              return (
+                <div
+                  key={group.id}
+                  data-drop-group={group.id}
+                  className={`rounded-md transition-colors ${
+                    isDropTarget ? "bg-black/6 dark:bg-white/8" : ""
+                  }`}
+                >
+                  <div
+                    onPointerDown={(e) => {
+                      const target = e.target as HTMLElement;
+                      if (target.closest("[data-group-grip]") && !isEditingThis) {
+                        e.stopPropagation();
+                        dragPendingRef.current = {
+                          payload: { kind: "group", id: group.id, label: group.name },
+                          startX: e.clientX,
+                          startY: e.clientY,
+                        };
+                      }
+                    }}
+                    className="group flex items-center justify-between rounded px-1 py-1 hover:bg-black/4 dark:hover:bg-white/5"
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-1">
+                      <span
+                        data-group-grip
+                        title="Drag to reorder"
+                        className="flex h-4 w-3 shrink-0 cursor-grab items-center justify-center opacity-0 transition-opacity group-hover:opacity-45"
+                      >
+                        <GripVertical className="h-3 w-3" />
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCollapsedGroups((c) => ({ ...c, [group.id]: !c[group.id] }))
+                        }
+                        className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[11.5px] font-medium opacity-65 hover:opacity-100"
+                      >
+                        {isCollapsed ? (
+                          <ChevronRight className="h-3 w-3 shrink-0" />
+                        ) : (
+                          <ChevronDown className="h-3 w-3 shrink-0" />
+                        )}
+                        {isEditingThis ? (
+                          <input
+                            autoFocus
+                            value={editingGroupText}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => setEditingGroupText(e.target.value)}
+                            onBlur={() => {
+                              if (editingGroupText.trim()) {
+                                void renameGroup(group.id, editingGroupText);
+                              }
+                              setEditingGroupId(null);
+                              scheduleClosePeek();
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" && editingGroupText.trim()) {
+                                void renameGroup(group.id, editingGroupText);
+                                setEditingGroupId(null);
+                              } else if (e.key === "Escape") {
+                                setEditingGroupId(null);
+                              }
+                            }}
+                            className="w-full rounded bg-black/5 px-1 text-[11.5px] outline-none dark:bg-white/10"
+                          />
+                        ) : (
+                          <span className="truncate">{group.name}</span>
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="hidden items-center gap-0.5 group-hover:flex">
+                      <button
+                        type="button"
+                        title="New note in group"
+                        onClick={() => void createNewTab(group.id)}
+                        className="rounded p-0.5 opacity-65 hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/15"
+                      >
+                        <Plus className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Rename group"
+                        onClick={() => {
+                          setEditingGroupId(group.id);
+                          setEditingGroupText(group.name);
+                        }}
+                        className="rounded p-0.5 opacity-65 hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/15"
+                      >
+                        <Edit2 className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Delete group"
+                        onClick={() => void deleteGroup(group.id)}
+                        className="rounded p-0.5 opacity-65 hover:bg-red-500/15 hover:text-red-500 hover:opacity-100"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {!isCollapsed && (
+                    <div className="mt-0.5 space-y-0.5 pl-3">
+                      {groupNotes.map(renderNoteRow)}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {/* Ungrouped / All Notes */}
+            <div
+              data-drop-group="__ungrouped__"
+              className={`min-h-[40px] rounded-md transition-colors ${
+                hoverDropId === "__ungrouped__" ? "bg-black/5 dark:bg-white/5" : ""
+              }`}
+            >
+              {groups.length > 0 && (
+                <div className="mb-1 px-2 text-[11px] font-medium opacity-45">
+                  Other
+                </div>
+              )}
+              <div className="space-y-0.5">{ungroupedNotes.map(renderNoteRow)}</div>
+            </div>
+          </div>
+
+          {/* Floating drag ghost */}
+          {activeDrag && (
+            <div
+              className="pointer-events-none fixed z-50 rounded-md border px-2.5 py-1 text-[12px] font-medium shadow-lg"
+              style={{
+                top: activeDrag.y + 10,
+                left: activeDrag.x + 12,
+                backgroundColor: "var(--np-surface)",
+                borderColor: "var(--np-border)",
+                color: "var(--np-text)",
+              }}
+            >
+              <span className="max-w-[160px] truncate">{activeDrag.payload.label}</span>
+            </div>
+          )}
+        </aside>
       )}
-    </aside>
+    </>
   );
 };
