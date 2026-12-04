@@ -34,7 +34,6 @@ export const App: React.FC = () => {
   const editorRef = useRef<NoteEditorHandle>(null);
   const [editorInstance, setEditorInstance] = useState<Editor | null>(null);
   const [editorTick, setEditorTick] = useState(0);
-  const isClosingRef = useRef(false);
 
   const handleExportPdf = useCallback(() => {
     const state = useAppStore.getState();
@@ -59,14 +58,10 @@ export const App: React.FC = () => {
     let unlisten: (() => void) | undefined;
 
     void getCurrentWindow()
-      .onCloseRequested(async (event) => {
-        if (isClosingRef.current) return;
+      .onCloseRequested(async () => {
         const state = useAppStore.getState();
         if (state.autoSaveOnSwitch && Object.values(state.dirtyMap).some(Boolean)) {
-          event.preventDefault();
-          isClosingRef.current = true;
-          await state.flushAutoSaveOnExit();
-          await getCurrentWindow().close();
+          await state.flushAutoSaveOnExit().catch(() => {});
         }
       })
       .then((fn) => {
