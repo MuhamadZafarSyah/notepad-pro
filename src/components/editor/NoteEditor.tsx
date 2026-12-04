@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import { CellSelection } from "@tiptap/pm/tables";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import Link from "@tiptap/extension-link";
@@ -348,7 +349,39 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         attributes: {
           class: "winpad-editor",
         },
-        handleKeyDown: (_view, event) => {
+        handleKeyDown: (view, event) => {
+          // Delete entire table when all cells are highlighted with CellSelection and user presses Backspace/Delete
+          if (
+            (event.key === "Backspace" || event.key === "Delete") &&
+            view.state.selection instanceof CellSelection
+          ) {
+            const cellSel = view.state.selection;
+            let selectedCount = 0;
+            cellSel.forEachCell(() => {
+              selectedCount += 1;
+            });
+
+            let totalCount = 0;
+            const $anchor = cellSel.$anchorCell;
+            for (let d = $anchor.depth; d > 0; d--) {
+              const node = $anchor.node(d);
+              if (node.type.name === "table") {
+                node.descendants((child) => {
+                  if (child.type.name === "tableCell" || child.type.name === "tableHeader") {
+                    totalCount += 1;
+                  }
+                });
+                break;
+              }
+            }
+
+            if (totalCount > 0 && selectedCount >= totalCount && editorInstanceRef.current) {
+              event.preventDefault();
+              editorInstanceRef.current.chain().focus().deleteTable().run();
+              return true;
+            }
+          }
+
           if (!slashStateRef.current.open) return false;
           const items = filteredSlashRef.current;
 
@@ -752,6 +785,42 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             >
               Insert Time/Date (F5)
             </button>
+
+            {editor?.isActive("table") && (
+              <>
+                <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    editor.chain().focus().addRowAfter().run();
+                  }}
+                  className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  Add table row below
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    editor.chain().focus().addColumnAfter().run();
+                  }}
+                  className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  Add table column right
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    editor.chain().focus().deleteTable().run();
+                  }}
+                  className="w-full rounded px-3 py-1.5 text-left text-red-500 hover:bg-red-500/10"
+                >
+                  Delete table
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>

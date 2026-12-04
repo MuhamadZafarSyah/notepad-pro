@@ -52,10 +52,19 @@ body,
 }
 
 /* TipTap editor styling matching Windows 11 Notepad Rich Formatting */
+.print-editor-pad,
+.winpad-editor,
+.winpad-editor .tableWrapper,
+.winpad-editor table,
+.winpad-editor th,
+.winpad-editor td {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 .winpad-editor {
   outline: none;
   min-height: 100%;
-  user-select: text;
   line-height: 1.55;
 }
 
@@ -195,10 +204,15 @@ body,
   opacity: 0.6;
 }
 
+.winpad-editor .tableWrapper {
+  overflow-x: auto;
+  margin: 0.5em 0;
+}
+
 .winpad-editor table {
   border-collapse: collapse;
   table-layout: fixed;
-  margin: 0.5em 0;
+  margin: 0;
   min-width: 240px;
   max-width: 100%;
 }
@@ -222,8 +236,13 @@ body,
   content: "";
   position: absolute;
   inset: 0;
-  background: rgba(0, 103, 192, 0.14);
+  background: rgba(0, 103, 192, 0.25);
+  outline: 1px solid var(--np-accent);
   pointer-events: none;
+}
+
+.dark .winpad-editor .selectedCell::after {
+  background: rgba(76, 194, 255, 0.24);
 }
 
 .winpad-editor p.is-editor-empty:first-child::before {

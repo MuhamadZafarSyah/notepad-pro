@@ -10,7 +10,9 @@ import {
   IndentDecrease,
   IndentIncrease,
   Link2,
+  Plus,
   RemoveFormatting,
+  Trash2,
   Type,
 } from "lucide-react";
 
@@ -429,6 +431,38 @@ export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({ editor
         >
           <RemoveFormatting className="h-3.5 w-3.5" />
         </button>
+
+        {editor.isActive("table") && (
+          <>
+            <span className="mx-0.5 h-4 w-px bg-current opacity-15" />
+            <button
+              type="button"
+              title="Add row below"
+              onClick={() => editor.chain().focus().addRowAfter().run()}
+              className={`${btnClass(false)} gap-0.5 px-1.5 text-[11px]`}
+            >
+              <Plus className="h-3 w-3" />
+              Row
+            </button>
+            <button
+              type="button"
+              title="Add column right"
+              onClick={() => editor.chain().focus().addColumnAfter().run()}
+              className={`${btnClass(false)} gap-0.5 px-1.5 text-[11px]`}
+            >
+              <Plus className="h-3 w-3" />
+              Col
+            </button>
+            <button
+              type="button"
+              title="Delete table"
+              onClick={() => editor.chain().focus().deleteTable().run()}
+              className="flex h-7 w-7 items-center justify-center rounded-md text-red-500 transition-colors hover:bg-red-500/15"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </>
+        )}
       </div>
     </BubbleMenu>
   );
