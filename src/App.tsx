@@ -8,6 +8,7 @@ import { SettingsModal } from "./components/SettingsModal";
 import { LightboxModal } from "./components/LightboxModal";
 import { UnsavedChangesModal } from "./components/UnsavedChangesModal";
 import { NoteEditor, type NoteEditorHandle } from "./components/editor/NoteEditor";
+import { checkForAppUpdate } from "./lib/updater";
 import { useAppStore } from "./stores/useAppStore";
 
 export const App: React.FC = () => {
@@ -36,6 +37,23 @@ export const App: React.FC = () => {
   useEffect(() => {
     void initWorkspace();
   }, [initWorkspace]);
+
+  // Silent startup update check (only notifies if a newer release is available)
+  useEffect(() => {
+    if (import.meta.env.DEV) return;
+    const timer = window.setTimeout(() => {
+      void checkForAppUpdate()
+        .then((update) => {
+          if (update) {
+            useAppStore
+              .getState()
+              .showToast(`Update v${update.version} available — open Settings to install.`);
+          }
+        })
+        .catch(() => {});
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Apply light/dark class on <html>
   useEffect(() => {

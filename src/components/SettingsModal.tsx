@@ -1,7 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Search, Trash2, X } from "lucide-react";
+import { ChevronDown, Download, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { useAppStore } from "../stores/useAppStore";
 import { api } from "../lib/tauriApi";
+import {
+  checkForAppUpdate,
+  downloadAndInstallUpdate,
+  getAppVersion,
+  type UpdateStatus,
+} from "../lib/updater";
 import type { FontStyleInfo, SystemFontFamily } from "../types/note";
 
 const FONT_SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72];
@@ -28,11 +34,14 @@ export const SettingsModal: React.FC = () => {
   const [fontSearch, setFontSearch] = useState("");
   const [openDropdown, setOpenDropdown] = useState<"family" | "style" | "size" | null>(null);
   const [cleaning, setCleaning] = useState(false);
+  const [appVersion, setAppVersion] = useState("1.0.0");
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ state: "idle" });
 
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!settingsOpen) return;
+    void getAppVersion().then(setAppVersion);
     if (cachedSystemFonts && cachedSystemFonts.length > 0) {
       setFonts(cachedSystemFonts);
       return;
@@ -100,6 +109,39 @@ export const SettingsModal: React.FC = () => {
       showToast(`Cleaned up ${removed} unused pasted media file(s).`);
     } finally {
       setCleaning(false);
+    }
+  };
+
+  const handleCheckUpdate = async () => {
+    setUpdateStatus({ state: "checking" });
+    try {
+      const update = await checkForAppUpdate();
+      if (update) {
+        setUpdateStatus({ state: "available", update });
+      } else {
+        setUpdateStatus({ state: "up-to-date" });
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setUpdateStatus({ state: "error", message: msg });
+    }
+  };
+
+  const handleInstallUpdate = async () => {
+    if (updateStatus.state !== "available") return;
+    const { update } = updateStatus;
+    setUpdateStatus({ state: "downloading", version: update.version, progress: 0 });
+    try {
+      await downloadAndInstallUpdate(update, (percent) => {
+        if (percent >= 100) {
+          setUpdateStatus({ state: "installing", version: update.version });
+        } else {
+          setUpdateStatus({ state: "downloading", version: update.version, progress: percent });
+        }
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setUpdateStatus({ state: "error", message: msg });
     }
   };
 
@@ -444,6 +486,78 @@ export const SettingsModal: React.FC = () => {
               <Trash2 className="h-3.5 w-3.5" />
               {cleaning ? "Cleaning..." : "Clean up"}
             </button>
+          </div>
+
+          {/* App Updates */}
+          <div
+            className="rounded-lg border px-4 py-3"
+            style={{ backgroundColor: "var(--np-canvas)", borderColor: "var(--np-border)" }}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="font-medium">App updates (v{appVersion})</div>
+                <div className="text-[11.5px]" style={{ color: "var(--np-muted)" }}>
+                  {updateStatus.state === "idle" &&
+                    "Check GitHub Releases for newer versions without reinstalling"}
+                  {updateStatus.state === "checking" && "Checking for updates..."}
+                  {updateStatus.state === "up-to-date" && "You are on the latest version."}
+                  {updateStatus.state === "available" &&
+                    `Version ${updateStatus.update.version} is available!`}
+                  {updateStatus.state === "downloading" &&
+                    `Downloading v${updateStatus.version}... ${updateStatus.progress}%`}
+                  {updateStatus.state === "installing" &&
+                    `Installing v${updateStatus.version} & restarting...`}
+                  {updateStatus.state === "error" && (
+                    <span className="text-red-500">
+                      Update check failed: {updateStatus.message}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {updateStatus.state === "available" ? (
+                <button
+                  type="button"
+                  onClick={handleInstallUpdate}
+                  className="flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium text-white transition-opacity hover:opacity-90"
+                  style={{ backgroundColor: "var(--np-accent)" }}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Install v{updateStatus.update.version}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={
+                    updateStatus.state === "checking" ||
+                    updateStatus.state === "downloading" ||
+                    updateStatus.state === "installing"
+                  }
+                  onClick={handleCheckUpdate}
+                  className="flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-1.5 text-[12px] hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/10"
+                  style={{ borderColor: "var(--np-border)" }}
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${
+                      updateStatus.state === "checking" ? "animate-spin" : ""
+                    }`}
+                  />
+                  Check for updates
+                </button>
+              )}
+            </div>
+
+            {updateStatus.state === "downloading" && (
+              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+                <div
+                  className="h-full transition-all duration-150"
+                  style={{
+                    width: `${updateStatus.progress}%`,
+                    backgroundColor: "var(--np-accent)",
+                  }}
+                />
+              </div>
+            )}
           </div>
         </div>
       </div>
