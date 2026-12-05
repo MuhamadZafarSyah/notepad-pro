@@ -12,6 +12,7 @@ import {
   Link2,
   List,
   ListOrdered,
+  Lock,
   Music,
   Paintbrush,
   Paperclip,
@@ -100,11 +101,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({
     setFindOpen,
     setSettingsOpen,
     setShareOpen,
+    setOpenLinkModalOpen,
     toggleSidebar,
     updateSettings,
   } = useAppStore();
 
   const activeNote = notes.find((n) => n.id === activeTabId);
+  const isReadOnly = !!activeNote?.readOnly;
   const isCodeFile = !!activeNote && isCodeFormat(activeNote.format);
   const inCodeBlock = !!editor?.isActive("codeBlock");
   const currentCodeLanguage =
@@ -725,6 +728,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             >
               {renderItem("New tab", "Ctrl+T", () => void createNewTab())}
               {renderItem("Open...", "Ctrl+O", () => void openExternalFile())}
+              {renderItem("Open shared link...", "Ctrl+Shift+O", () => setOpenLinkModalOpen(true))}
               {renderItem("Save", "Ctrl+S", () => void saveActiveNote(false))}
               {renderItem("Save as...", "Ctrl+Shift+S", () => void saveActiveNote(true))}
               {renderItem("Export as PDF...", "Ctrl+P", onExportPdf)}
@@ -846,7 +850,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
         </div>
 
         {/* Compact Formatting Toggle Button (shown when window is narrow like Windows 11 Notepad) */}
-        {compactMode && !isCodeFile && (
+        {compactMode && !isCodeFile && !isReadOnly && (
           <button
             type="button"
             title="Formatting tools"
@@ -865,20 +869,32 @@ export const MenuBar: React.FC<MenuBarProps> = ({
         )}
       </div>
 
-      {/* Center: Inline Formatting Toolbar (or Code Syntax Selector in code-file mode) */}
-      {!compactMode && (
-        <div className="flex flex-1 items-center justify-center px-2">
-          {isCodeFile ? codeFileToolbar : formattingTools}
+      {/* Center: Inline Formatting Toolbar (or Code Syntax / Read-Only Indicator) */}
+      {isReadOnly ? (
+        <div
+          className="flex flex-1 items-center justify-center gap-1.5 px-2 text-[12px]"
+          style={{ color: "var(--np-muted)" }}
+        >
+          <Lock className="h-3.5 w-3.5" style={{ color: "var(--np-accent)" }} />
+          <span>Read-Only Mode</span>
         </div>
-      )}
-      {compactMode && isCodeFile && (
-        <div className="flex flex-1 items-center justify-center px-2">
-          {codeFileToolbar}
-        </div>
+      ) : (
+        <>
+          {!compactMode && (
+            <div className="flex flex-1 items-center justify-center px-2">
+              {isCodeFile ? codeFileToolbar : formattingTools}
+            </div>
+          )}
+          {compactMode && isCodeFile && (
+            <div className="flex flex-1 items-center justify-center px-2">
+              {codeFileToolbar}
+            </div>
+          )}
+        </>
       )}
 
       {/* Compact Floating Formatting Popover on narrow windows */}
-      {compactMode && !isCodeFile && compactToolbarOpen && (
+      {compactMode && !isCodeFile && !isReadOnly && compactToolbarOpen && (
         <div
           className="winpad-animate-pop absolute top-full left-1/2 z-40 mt-1.5 w-max max-w-[calc(100vw-16px)] -translate-x-1/2 rounded-xl border px-2 py-1 shadow-2xl"
           style={{
@@ -890,9 +906,9 @@ export const MenuBar: React.FC<MenuBarProps> = ({
         </div>
       )}
 
-      {/* Right: Single clean Attach Media dropdown + Settings gear */}
+      {/* Right: Single clean Attach Media dropdown + Share + Settings gear */}
       <div className="flex shrink-0 items-center gap-0.5">
-        {!isCodeFile && (
+        {!isCodeFile && !isReadOnly && (
           <div className="relative">
           <button
             type="button"

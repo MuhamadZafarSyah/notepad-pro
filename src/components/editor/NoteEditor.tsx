@@ -18,6 +18,7 @@ import Color from "@tiptap/extension-color";
 import Highlight from "@tiptap/extension-highlight";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { Copy, FilePlus2, Lock } from "lucide-react";
 import { LocalAudioNode, LocalImageNode, LocalVideoNode } from "./mediaExtensions";
 import { WinPadCodeBlock } from "./codeBlockExtension";
 import { BlockFocusExtension } from "./blockFocusExtension";
@@ -31,12 +32,14 @@ import {
 import { SelectionBubbleMenu } from "./SelectionBubbleMenu";
 import {
   api,
+  docJsonToPlainText,
   EMPTY_DOC_JSON,
   fileNameFromPath,
   isAudioPath,
   isImagePath,
   isVideoPath,
 } from "../../lib/tauriApi";
+import { isWinPadShareLink } from "../../lib/shareNote";
 import {
   detectLanguageFromFileName,
   detectLanguageFromFormat,
@@ -81,10 +84,13 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       updateNoteContent,
       setEditorStats,
       openExternalFilePath,
+      openSharedLink,
+      duplicateNoteAsEditable,
       showToast,
     } = useAppStore();
 
     const activeNote = notes.find((n) => n.id === activeTabId);
+    const isReadOnly = !!activeNote?.readOnly;
     const isCodeFile = !!activeNote && isCodeFormat(activeNote.format);
     const activeCodeLanguage = activeNote
       ? detectLanguageFromFormat(activeNote.format) ??
@@ -92,6 +98,10 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       : null;
     const isCodeFileRef = useRef(isCodeFile);
     isCodeFileRef.current = isCodeFile;
+    const isReadOnlyRef = useRef(isReadOnly);
+    isReadOnlyRef.current = isReadOnly;
+    const openSharedLinkRef = useRef(openSharedLink);
+    openSharedLinkRef.current = openSharedLink;
     const activeNoteIdRef = useRef<string | null>(activeTabId);
     const isHydratingRef = useRef(false);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -441,6 +451,18 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
           return false;
         },
         handlePaste: (view, event) => {
+          const pastedPlain = event.clipboardData?.getData("text/plain")?.trim() ?? "";
+          if (pastedPlain && isWinPadShareLink(pastedPlain)) {
+            event.preventDefault();
+            void openSharedLinkRef.current(pastedPlain);
+            return true;
+          }
+
+          if (isReadOnlyRef.current) {
+            event.preventDefault();
+            return true;
+          }
+
           if (isCodeFileRef.current) {
             const plain = event.clipboardData?.getData("text/plain");
             if (plain !== undefined && plain.length > 0) {
@@ -557,8 +579,9 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         | { enabled: boolean }
         | undefined;
       if (focusStorage) {
-        focusStorage.enabled = !isCodeFile;
+        focusStorage.enabled = !isCodeFile && !isReadOnly;
       }
+      editor.setEditable(!isReadOnly, false);
       if (prevId && prevId !== activeTabId) {
         setTabSwitchTick((t) => t + 1);
       }
@@ -617,8 +640,9 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         | { enabled: boolean }
         | undefined;
       if (focusStorage) {
-        focusStorage.enabled = !isCodeFile;
+        focusStorage.enabled = !isCodeFile && !isReadOnly;
       }
+      editor.setEditable(!isReadOnly, false);
       if (
         isCodeFile &&
         (editor.state.doc.childCount !== 1 ||
@@ -633,7 +657,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
           isHydratingRef.current = false;
         }
       }
-    }, [editor, activeNote?.format, isCodeFile, activeCodeLanguage, createIsolatedEditorState]);
+    }, [editor, activeNote?.format, activeNote?.readOnly, isCodeFile, isReadOnly, activeCodeLanguage, createIsolatedEditorState]);
 
     // Listen to native Tauri drag-and-drop events (with cancellation guard for StrictMode)
     useEffect(() => {
@@ -811,6 +835,14 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       <div
         ref={scrollContainerRef}
         onScroll={() => saveCurrentCursorState(activeNoteIdRef.current, editor)}
+        onPasteCapture={(e) => {
+          const pasted = e.clipboardData?.getData("text/plain")?.trim() ?? "";
+          if (pasted && isWinPadShareLink(pasted)) {
+            e.preventDefault();
+            e.stopPropagation();
+            void openSharedLinkRef.current(pasted);
+          }
+        }}
         className="print-scroll-reset relative flex-1 overflow-auto"
         style={{ backgroundColor: "var(--np-canvas)", color: "var(--np-text)" }}
         onClick={(e) => {
@@ -824,6 +856,52 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         }}
       >
         <FindBar editor={editor} />
+
+        {isReadOnly && activeNote && (
+          <div
+            className="no-print sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b px-6 py-2 text-[12px] select-none"
+            style={{
+              backgroundColor: "var(--np-surface)",
+              borderColor: "var(--np-border)",
+              color: "var(--np-text)",
+            }}
+          >
+            <div className="flex items-center gap-2">
+              <Lock className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--np-accent)" }} />
+              <span className="font-medium">Read-Only Shared Note</span>
+              {activeNote.shareExpiresAt && (
+                <span className="text-[11px]" style={{ color: "var(--np-muted)" }}>
+                  · Expires {new Date(activeNote.shareExpiresAt).toLocaleString()}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const plain = docJsonToPlainText(activeNote.contentJson);
+                  void navigator.clipboard.writeText(plain).then(() => {
+                    showToast("Copied note content to clipboard.");
+                  });
+                }}
+                className="flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11.5px] transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                style={{ borderColor: "var(--np-border)" }}
+              >
+                <Copy className="h-3 w-3" />
+                <span>Copy Content</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => duplicateNoteAsEditable(activeNote.id)}
+                className="flex items-center gap-1 rounded-md px-2.5 py-1 text-[11.5px] font-medium text-white transition-opacity hover:opacity-90"
+                style={{ backgroundColor: "var(--np-accent)" }}
+              >
+                <FilePlus2 className="h-3 w-3" />
+                <span>Make Editable Copy</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         <div
           className={`print-editor-pad min-h-full px-6 py-4 ${
@@ -892,47 +970,68 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              type="button"
-              onClick={() => {
-                setContextMenu(null);
-                void insertImageFromPicker();
-              }}
-              className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
-            >
-              Insert image from computer...
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setContextMenu(null);
-                void insertVideoFromPicker();
-              }}
-              className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
-            >
-              Insert video from computer...
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setContextMenu(null);
-                void insertAudioFromPicker();
-              }}
-              className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
-            >
-              Insert audio from computer...
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setContextMenu(null);
-                void pasteImageFromClipboard();
-              }}
-              className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
-            >
-              Paste image from clipboard
-            </button>
-            <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
+            {!isReadOnly ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    void insertImageFromPicker();
+                  }}
+                  className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  Insert image from computer...
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    void insertVideoFromPicker();
+                  }}
+                  className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  Insert video from computer...
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    void insertAudioFromPicker();
+                  }}
+                  className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  Insert audio from computer...
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    void pasteImageFromClipboard();
+                  }}
+                  className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  Paste image from clipboard
+                </button>
+                <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
+              </>
+            ) : (
+              activeNote && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextMenu(null);
+                      duplicateNoteAsEditable(activeNote.id);
+                    }}
+                    className="w-full rounded px-3 py-1.5 text-left font-medium hover:bg-black/5 dark:hover:bg-white/10"
+                    style={{ color: "var(--np-accent)" }}
+                  >
+                    Make editable copy
+                  </button>
+                  <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
+                </>
+              )
+            )}
             <button
               type="button"
               onClick={() => {
@@ -943,18 +1042,20 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             >
               Select all
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setContextMenu(null);
-                insertTimestamp();
-              }}
-              className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
-            >
-              Insert Time/Date (F5)
-            </button>
+            {!isReadOnly && (
+              <button
+                type="button"
+                onClick={() => {
+                  setContextMenu(null);
+                  insertTimestamp();
+                }}
+                className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+              >
+                Insert Time/Date (F5)
+              </button>
+            )}
 
-            {editor?.isActive("table") && (
+            {!isReadOnly && editor?.isActive("table") && (
               <>
                 <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
                 <button

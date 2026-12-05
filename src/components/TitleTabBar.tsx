@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Minus, Square, Copy, X, Plus, PanelLeft } from "lucide-react";
+import { Minus, Square, Copy, X, Plus, PanelLeft, Lock } from "lucide-react";
 import { useAppStore } from "../stores/useAppStore";
 
 export const TitleTabBar: React.FC = () => {
@@ -131,7 +131,15 @@ export const TitleTabBar: React.FC = () => {
                   }`}
                   style={{ backgroundColor: "var(--np-accent)" }}
                 />
-                <span className="truncate">{note.title || "Untitled"}</span>
+                <span className="flex min-w-0 items-center gap-1 truncate">
+                  {note.readOnly && (
+                    <Lock
+                      className="h-3 w-3 shrink-0 opacity-75"
+                      style={{ color: "var(--np-accent)" }}
+                    />
+                  )}
+                  <span className="truncate">{note.title || "Untitled"}</span>
+                </span>
 
                 <div className="flex shrink-0 items-center gap-1">
                   {isDirty && (

@@ -7,6 +7,7 @@ import { SidebarGroups } from "./components/SidebarGroups";
 import { StatusBar } from "./components/StatusBar";
 import { SettingsModal } from "./components/SettingsModal";
 import { ShareModal } from "./components/ShareModal";
+import { OpenSharedLinkModal } from "./components/OpenSharedLinkModal";
 import { LightboxModal } from "./components/LightboxModal";
 import { UnsavedChangesModal } from "./components/UnsavedChangesModal";
 import { NoteEditor, type NoteEditorHandle } from "./components/editor/NoteEditor";
@@ -30,6 +31,7 @@ export const App: React.FC = () => {
     saveActiveNote,
     toggleSidebar,
     setFindOpen,
+    setOpenLinkModalOpen,
     updateSettings,
   } = useAppStore();
 
@@ -147,6 +149,9 @@ export const App: React.FC = () => {
       } else if (ctrl && keyLower === "p") {
         e.preventDefault();
         handleExportPdf();
+      } else if (ctrl && e.shiftKey && keyLower === "o") {
+        e.preventDefault();
+        setOpenLinkModalOpen(true);
       } else if (ctrl && keyLower === "o") {
         e.preventDefault();
         void openExternalFile();
@@ -196,6 +201,7 @@ export const App: React.FC = () => {
     saveActiveNote,
     setActiveTab,
     setFindOpen,
+    setOpenLinkModalOpen,
     toggleSidebar,
     updateSettings,
     zoomLevel,
@@ -240,6 +246,7 @@ export const App: React.FC = () => {
       <StatusBar />
       <SettingsModal />
       <ShareModal />
+      <OpenSharedLinkModal />
       <LightboxModal />
       <UnsavedChangesModal />
 

@@ -15,6 +15,11 @@ import {
   detectLanguageFromFormat,
   isCodeFormat,
 } from "../lib/codeLanguages";
+import {
+  decodeShareLink,
+  extractPlainTextFromDoc,
+  ShareExpiredError,
+} from "../lib/shareNote";
 import type { EditorStats, Group, Note, SessionState } from "../types/note";
 
 interface AppStore {
@@ -42,6 +47,7 @@ interface AppStore {
   findReplaceMode: boolean;
   settingsOpen: boolean;
   shareOpen: boolean;
+  openLinkModalOpen: boolean;
   lightboxSrc: { src: string; name: string } | null;
   editorStats: EditorStats;
   toastMessage: string | null;
@@ -69,6 +75,8 @@ interface AppStore {
 
   openExternalFile: () => Promise<void>;
   openExternalFilePath: (filePath: string) => Promise<void>;
+  openSharedLink: (rawLink: string) => Promise<boolean>;
+  duplicateNoteAsEditable: (noteId: string) => void;
   saveActiveNote: (saveAs?: boolean) => Promise<boolean>;
   flushAutoSaveOnExit: () => Promise<void>;
 
@@ -76,6 +84,7 @@ interface AppStore {
   setFindOpen: (open: boolean, replaceMode?: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setShareOpen: (open: boolean) => void;
+  setOpenLinkModalOpen: (open: boolean) => void;
   setLightboxSrc: (val: { src: string; name: string } | null) => void;
   setEditorStats: (stats: EditorStats) => void;
   updateSettings: (
@@ -101,9 +110,16 @@ let sessionTimer: number | undefined;
 let toastTimer: number | undefined;
 
 function buildSessionSnapshot(s: AppStore): SessionState {
+  const readOnlyIds = new Set(s.notes.filter((n) => n.readOnly).map((n) => n.id));
+  const persistedTabs = s.openTabIds.filter((id) => !readOnlyIds.has(id));
+  const activeTabId =
+    s.activeTabId && !readOnlyIds.has(s.activeTabId)
+      ? s.activeTabId
+      : persistedTabs[0] ?? null;
+
   return {
-    openTabIds: s.openTabIds,
-    activeTabId: s.activeTabId,
+    openTabIds: persistedTabs,
+    activeTabId,
     sidebarOpen: s.sidebarOpen,
     theme: s.theme,
     wordWrap: s.wordWrap,
@@ -158,6 +174,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   findReplaceMode: false,
   settingsOpen: false,
   shareOpen: false,
+  openLinkModalOpen: false,
   lightboxSrc: null,
   editorStats: { line: 1, col: 1, charCount: 0, mediaCount: 0 },
   toastMessage: null,
@@ -373,6 +390,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   updateNoteContent: (noteId: string, contentJson: string) => {
+    const target = get().notes.find((n) => n.id === noteId);
+    if (target?.readOnly) return;
+
     const plain = docJsonToPlainText(contentJson);
     const firstLine = plain
       .split("\n")
@@ -573,6 +593,97 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
   },
 
+  openSharedLink: async (rawLink: string) => {
+    try {
+      const payload = await decodeShareLink(rawLink);
+      const now = new Date().toISOString();
+      const contentJson = JSON.stringify(payload.doc);
+      const plainPreview = extractPlainTextFromDoc(payload.doc).slice(0, 160);
+
+      const sharedNote: Note = {
+        id: crypto.randomUUID(),
+        title: payload.title || "Shared Note",
+        groupId: null,
+        pinned: false,
+        filePath: null,
+        format: payload.format || "wpnote",
+        contentJson,
+        plainPreview,
+        updatedAt: now,
+        createdAt: now,
+        readOnly: true,
+        shareExpiresAt: payload.exp ?? null,
+      };
+
+      set((s) => {
+        const active = s.notes.find((n) => n.id === s.activeTabId);
+        const replaceEmptyUntitled =
+          active &&
+          !active.readOnly &&
+          !active.filePath &&
+          !active.groupId &&
+          !active.pinned &&
+          !s.dirtyMap[active.id] &&
+          !s.savedSnapshots[active.id] &&
+          active.title === "Untitled" &&
+          active.plainPreview.trim() === "" &&
+          !docJsonHasMedia(active.contentJson);
+
+        if (replaceEmptyUntitled && active) {
+          return {
+            notes: [sharedNote, ...s.notes.filter((n) => n.id !== active.id)],
+            openTabIds: s.openTabIds.map((id) => (id === active.id ? sharedNote.id : id)),
+            activeTabId: sharedNote.id,
+          };
+        }
+
+        return {
+          notes: [sharedNote, ...s.notes],
+          openTabIds: [...s.openTabIds, sharedNote.id],
+          activeTabId: sharedNote.id,
+        };
+      });
+
+      get().showToast(`Opened "${sharedNote.title}" (Read-Only)`);
+      return true;
+    } catch (err) {
+      if (err instanceof ShareExpiredError) {
+        get().showToast(`Share link for "${err.title}" has expired.`);
+      } else {
+        get().showToast("Invalid or corrupted WinPad share link.");
+      }
+      return false;
+    }
+  },
+
+  duplicateNoteAsEditable: (noteId: string) => {
+    const source = get().notes.find((n) => n.id === noteId);
+    if (!source) return;
+    const now = new Date().toISOString();
+    const copyNote: Note = {
+      id: crypto.randomUUID(),
+      title: `${source.title || "Shared Note"} (Copy)`,
+      groupId: null,
+      pinned: false,
+      filePath: null,
+      format: source.format,
+      contentJson: source.contentJson,
+      plainPreview: source.plainPreview,
+      updatedAt: now,
+      createdAt: now,
+      readOnly: false,
+    };
+
+    set((s) => ({
+      notes: [copyNote, ...s.notes],
+      openTabIds: [...s.openTabIds, copyNote.id],
+      activeTabId: copyNote.id,
+      dirtyMap: { ...s.dirtyMap, [copyNote.id]: true },
+    }));
+    get().persistSession();
+    get().showToast(`Created editable copy: ${copyNote.title}`);
+  },
+
   saveActiveNote: async (saveAs = false) => {
     const state = get();
     const note = state.notes.find((n) => n.id === state.activeTabId);
@@ -583,7 +694,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     let targetPath = note.filePath;
     let targetFormat = note.format;
     let replacedOldTxtPath: string | null = null;
-    let forceSaveAs = saveAs;
+    let forceSaveAs = saveAs || !!note.readOnly;
 
     // If a .txt file now contains media, seamlessly upgrade & replace it with .wpnote (no duplicate file)
     if (!forceSaveAs && targetPath && targetFormat === "txt" && hasMedia) {
@@ -685,6 +796,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
       plainPreview:
         targetFormat === "wpnote" ? note.plainPreview : plainText.slice(0, 160),
       updatedAt: new Date().toISOString(),
+      readOnly: false,
+      shareExpiresAt: null,
     };
     await api.upsertNote(updatedNote);
 
@@ -706,7 +819,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const dirtyIds = Object.keys(state.dirtyMap).filter((id) => state.dirtyMap[id]);
     for (const id of dirtyIds) {
       const note = get().notes.find((n) => n.id === id);
-      if (!note) continue;
+      if (!note || note.readOnly) continue;
 
       const hasMedia = docJsonHasMedia(note.contentJson);
       let targetPath = note.filePath;
@@ -778,6 +891,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   setSettingsOpen: (open: boolean) => set({ settingsOpen: open }),
   setShareOpen: (open: boolean) => set({ shareOpen: open }),
+  setOpenLinkModalOpen: (open: boolean) => set({ openLinkModalOpen: open }),
   setLightboxSrc: (val) => set({ lightboxSrc: val }),
   setEditorStats: (stats) => set({ editorStats: stats }),
 

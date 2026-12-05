@@ -1,7 +1,4 @@
-export const DEFAULT_SHARE_VIEWER_URL =
-  "https://muhamadzafarsyah.github.io/notepad-pro/share.html";
-
-export const SHARE_VIEWER_STORAGE_KEY = "winpad_share_viewer_url";
+export const WINPAD_SHARE_PREFIX = "winpad://share/";
 
 export interface ShareMark {
   type: string;
@@ -26,6 +23,17 @@ export interface SharePayload {
 }
 
 export type ShareExpiryOption = "never" | "1h" | "24h" | "7d";
+
+export class ShareExpiredError extends Error {
+  title: string;
+  expiredAt: number;
+  constructor(title: string, expiredAt: number) {
+    super(`Share link for "${title}" expired`);
+    this.name = "ShareExpiredError";
+    this.title = title;
+    this.expiredAt = expiredAt;
+  }
+}
 
 export function expiryOptionToMs(opt: ShareExpiryOption): number | null {
   switch (opt) {
@@ -116,7 +124,7 @@ export function stripLocalMediaForUrl(node: ShareDocNode): {
           {
             type: "text",
             marks: [{ type: "italic" }],
-            text: `[${kindLabel}: ${fileName} — omitted from URL link; use Export HTML to include images]`,
+            text: `[${kindLabel}: ${fileName} — omitted from link; use Export HTML to include images]`,
           },
         ],
       };
@@ -154,8 +162,8 @@ export async function encodeSharePayload(payload: SharePayload): Promise<string>
   return `r.${bytesToBase64Url(rawBytes)}`;
 }
 
-export async function decodeSharePayload(hash: string): Promise<SharePayload> {
-  const clean = hash.startsWith("#") ? hash.slice(1) : hash;
+export async function decodeSharePayload(tokenOrHash: string): Promise<SharePayload> {
+  const clean = tokenOrHash.startsWith("#") ? tokenOrHash.slice(1) : tokenOrHash;
   if (!clean) {
     throw new Error("EMPTY_HASH");
   }
@@ -174,40 +182,73 @@ export async function decodeSharePayload(hash: string): Promise<SharePayload> {
   return parsed;
 }
 
-export function getSavedViewerBaseUrl(): string {
-  try {
-    const saved = localStorage.getItem(SHARE_VIEWER_STORAGE_KEY)?.trim();
-    if (saved && /^https?:\/\//i.test(saved)) return saved;
-  } catch {
-    // ignore storage errors
+export function buildShareLink(encoded: string): string {
+  return `${WINPAD_SHARE_PREFIX}${encoded}`;
+}
+
+/** Extracts encoded share token from `winpad://share/...` or legacy `https://...#<token>` links. */
+export function extractShareToken(rawInput: string): string | null {
+  const trimmed = rawInput.trim();
+  if (!trimmed) return null;
+
+  if (trimmed.startsWith(WINPAD_SHARE_PREFIX)) {
+    const token = trimmed.slice(WINPAD_SHARE_PREFIX.length).trim();
+    return /^[A-Za-z0-9._-]+$/.test(token) && token.length >= 8 ? token : null;
   }
-  return DEFAULT_SHARE_VIEWER_URL;
+
+  const hashIdx = trimmed.indexOf("#");
+  if (/^https?:\/\//i.test(trimmed) && hashIdx >= 0) {
+    const token = trimmed.slice(hashIdx + 1).trim();
+    if (/^[A-Za-z0-9._-]+$/.test(token) && token.length >= 8) {
+      return token;
+    }
+  }
+
+  return null;
 }
 
-export function buildShareUrl(encoded: string, baseUrl?: string): string {
-  const targetBase = (baseUrl?.trim() || getSavedViewerBaseUrl()).split("#")[0];
-  return `${targetBase}#${encoded}`;
+export function isWinPadShareLink(rawInput: string): boolean {
+  const trimmed = rawInput.trim();
+  if (trimmed.startsWith(WINPAD_SHARE_PREFIX)) {
+    return extractShareToken(trimmed) !== null;
+  }
+  if (/^https?:\/\/.*share\.html#[A-Za-z0-9._-]+$/i.test(trimmed)) {
+    return extractShareToken(trimmed) !== null;
+  }
+  return false;
 }
 
-export function getShareUrlHealth(urlLength: number): {
+export async function decodeShareLink(rawInput: string): Promise<SharePayload> {
+  const token = extractShareToken(rawInput);
+  if (!token) {
+    throw new Error("INVALID_SHARE_LINK");
+  }
+  const payload = await decodeSharePayload(token);
+  if (payload.exp && Date.now() > payload.exp) {
+    throw new ShareExpiredError(payload.title || "Untitled", payload.exp);
+  }
+  return payload;
+}
+
+export function getShareLinkHealth(linkLength: number): {
   level: "ok" | "warn" | "too_long";
   message: string;
 } {
-  if (urlLength <= 4000) {
+  if (linkLength <= 4000) {
     return {
       level: "ok",
-      message: `${urlLength.toLocaleString()} chars · Optimal for messaging apps & browsers`,
+      message: `${linkLength.toLocaleString()} chars · Optimal for chat & quick paste`,
     };
   }
-  if (urlLength <= 16000) {
+  if (linkLength <= 16000) {
     return {
       level: "warn",
-      message: `${urlLength.toLocaleString()} chars · Works in browsers; long links may wrap in some chat apps`,
+      message: `${linkLength.toLocaleString()} chars · Long link; some chat apps may truncate very long messages`,
     };
   }
   return {
     level: "too_long",
-    message: `${urlLength.toLocaleString()} chars · Very long note — Export Read-Only HTML is recommended`,
+    message: `${linkLength.toLocaleString()} chars · Very long note — Export Read-Only HTML is recommended`,
   };
 }
 

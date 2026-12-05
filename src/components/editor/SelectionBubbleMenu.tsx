@@ -94,7 +94,8 @@ export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({ editor
         maxWidth: "none",
         onHide: () => setSubMenu(null),
       }}
-      shouldShow={({ state }) => {
+      shouldShow={({ editor: ed, state }) => {
+        if (!ed.isEditable) return false;
         if (state.selection.empty) return false;
         if (state.selection instanceof NodeSelection) return false;
         if (state.selection.$from.parent.type.name === "codeBlock") return false;

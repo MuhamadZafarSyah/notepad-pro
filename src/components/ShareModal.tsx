@@ -5,7 +5,7 @@ import {
   Check,
   Copy,
   Download,
-  ExternalLink,
+  Eye,
   Link2,
   Lock,
   X,
@@ -14,13 +14,10 @@ import { useAppStore } from "../stores/useAppStore";
 import { api } from "../lib/tauriApi";
 import { buildStandaloneShareHtml } from "../lib/exportShareHtml";
 import {
-  buildShareUrl,
-  DEFAULT_SHARE_VIEWER_URL,
+  buildShareLink,
   encodeSharePayload,
   expiryOptionToMs,
-  getSavedViewerBaseUrl,
-  getShareUrlHealth,
-  SHARE_VIEWER_STORAGE_KEY,
+  getShareLinkHealth,
   stripLocalMediaForUrl,
   type ShareDocNode,
   type ShareExpiryOption,
@@ -34,14 +31,18 @@ const EXPIRY_OPTIONS: Array<{ id: ShareExpiryOption; label: string }> = [
 ];
 
 export const ShareModal: React.FC = () => {
-  const { shareOpen, setShareOpen, notes, activeTabId, showToast } = useAppStore();
+  const {
+    shareOpen,
+    setShareOpen,
+    notes,
+    activeTabId,
+    openSharedLink,
+    showToast,
+  } = useAppStore();
   const activeNote = notes.find((n) => n.id === activeTabId);
 
   const [expiry, setExpiry] = useState<ShareExpiryOption>("never");
-  const [viewerBaseUrl, setViewerBaseUrl] = useState<string>(() => getSavedViewerBaseUrl());
-  const [showViewerInput, setShowViewerInput] = useState(false);
-
-  const [shareUrl, setShareUrl] = useState("");
+  const [shareLink, setShareLink] = useState("");
   const [strippedMedia, setStrippedMedia] = useState(0);
   const [encodingError, setEncodingError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -79,11 +80,11 @@ export const ShareModal: React.FC = () => {
         });
         if (cancelled) return;
         setStrippedMedia(strippedCount);
-        setShareUrl(buildShareUrl(encoded, viewerBaseUrl));
+        setShareLink(buildShareLink(encoded));
       } catch (err) {
         if (cancelled) return;
         setEncodingError(err instanceof Error ? err.message : "Failed to generate link");
-        setShareUrl("");
+        setShareLink("");
       }
     };
 
@@ -91,32 +92,24 @@ export const ShareModal: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [shareOpen, activeNote, expiry, viewerBaseUrl]);
+  }, [shareOpen, activeNote, expiry]);
 
   if (!shareOpen || !activeNote) return null;
 
-  const health = getShareUrlHealth(shareUrl.length);
+  const health = getShareLinkHealth(shareLink.length);
 
   const handleCopyLink = async () => {
-    if (!shareUrl) return;
-    await navigator.clipboard.writeText(shareUrl);
+    if (!shareLink) return;
+    await navigator.clipboard.writeText(shareLink);
     setCopied(true);
-    showToast("Read-only share link copied to clipboard.");
+    showToast("WinPad share link copied! Paste it into WinPad to open read-only.");
     window.setTimeout(() => setCopied(false), 1800);
   };
 
-  const handleSaveViewerUrl = (val: string) => {
-    setViewerBaseUrl(val);
-    try {
-      const trimmed = val.trim();
-      if (!trimmed || trimmed === DEFAULT_SHARE_VIEWER_URL) {
-        localStorage.removeItem(SHARE_VIEWER_STORAGE_KEY);
-      } else {
-        localStorage.setItem(SHARE_VIEWER_STORAGE_KEY, trimmed);
-      }
-    } catch {
-      // ignore
-    }
+  const handlePreviewTab = async () => {
+    if (!shareLink) return;
+    setShareOpen(false);
+    await openSharedLink(shareLink);
   };
 
   const handleExportHtml = async () => {
@@ -183,7 +176,7 @@ export const ShareModal: React.FC = () => {
         </div>
 
         <div className="space-y-4 text-[12.5px]">
-          {/* Section 1: Zero-Server URL Link */}
+          {/* Section 1: WinPad-to-WinPad Link */}
           <div
             className="rounded-lg border p-3.5"
             style={{ backgroundColor: "var(--np-canvas)", borderColor: "var(--np-border)" }}
@@ -191,16 +184,17 @@ export const ShareModal: React.FC = () => {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 font-medium">
                 <Link2 className="h-3.5 w-3.5" style={{ color: "var(--np-accent)" }} />
-                <span>Share via Read-Only Link</span>
+                <span>WinPad Share Link</span>
               </div>
               <span className="text-[11px]" style={{ color: "var(--np-muted)" }}>
-                Zero server · stored in URL
+                100% Offline · Zero server
               </span>
             </div>
 
             <p className="mt-1 text-[11.5px]" style={{ color: "var(--np-muted)" }}>
-              Compresses your text, tables, checklists &amp; syntax-highlighted code into a
-              read-only link without uploading to any database.
+              Send this <code>winpad://share/...</code> link to another user. When they paste it
+              into WinPad (<code>Ctrl+V</code> or <em>File → Open Shared Link</em>), it opens
+              directly in a Read-Only tab.
             </p>
 
             {/* Expiration Pills */}
@@ -240,7 +234,7 @@ export const ShareModal: React.FC = () => {
                 value={
                   encodingError
                     ? `Error: ${encodingError}`
-                    : shareUrl || "Generating read-only link..."
+                    : shareLink || "Generating link..."
                 }
                 onFocus={(e) => e.currentTarget.select()}
                 className="flex-1 rounded-md border px-2.5 py-1.5 font-mono text-[11.5px] outline-none select-all"
@@ -252,7 +246,7 @@ export const ShareModal: React.FC = () => {
               />
               <button
                 type="button"
-                disabled={!shareUrl}
+                disabled={!shareLink}
                 onClick={() => void handleCopyLink()}
                 className="flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
                 style={{ backgroundColor: "var(--np-accent)" }}
@@ -260,22 +254,19 @@ export const ShareModal: React.FC = () => {
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 <span>{copied ? "Copied" : "Copy Link"}</span>
               </button>
-              {shareUrl && (
-                <a
-                  href={shareUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Preview in browser"
-                  className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-md border hover:bg-black/5 dark:hover:bg-white/10"
-                  style={{ borderColor: "var(--np-border)" }}
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              )}
+              <button
+                type="button"
+                disabled={!shareLink}
+                onClick={() => void handlePreviewTab()}
+                title="Preview as Read-Only tab in WinPad"
+                className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-md border hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/10"
+                style={{ borderColor: "var(--np-border)" }}
+              >
+                <Eye className="h-3.5 w-3.5" />
+              </button>
             </div>
 
-            {/* Health & Stripped Media Warnings */}
-            {shareUrl && (
+            {shareLink && (
               <div
                 className={`mt-2 text-[11px] ${
                   health.level === "too_long"
@@ -292,45 +283,11 @@ export const ShareModal: React.FC = () => {
               <div className="mt-2 flex items-start gap-1.5 rounded-md border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11.5px] text-amber-700 dark:text-amber-300">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
-                  {strippedMedia} local media item(s) omitted from the URL link. Use{" "}
+                  {strippedMedia} local media item(s) omitted from the link. Use{" "}
                   <strong>Export Read-Only HTML</strong> below to include images.
                 </span>
               </div>
             )}
-
-            {/* Optional custom viewer URL */}
-            <div className="mt-2.5">
-              <button
-                type="button"
-                onClick={() => setShowViewerInput((v) => !v)}
-                className="text-[11px] underline opacity-65 hover:opacity-100"
-              >
-                {showViewerInput ? "Hide viewer URL setting" : "Customize viewer URL"}
-              </button>
-              {showViewerInput && (
-                <div className="mt-1.5 flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={viewerBaseUrl}
-                    onChange={(e) => handleSaveViewerUrl(e.target.value)}
-                    placeholder={DEFAULT_SHARE_VIEWER_URL}
-                    className="flex-1 rounded border px-2 py-1 text-[11.5px] outline-none"
-                    style={{
-                      backgroundColor: "var(--np-surface)",
-                      borderColor: "var(--np-border)",
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleSaveViewerUrl(DEFAULT_SHARE_VIEWER_URL)}
-                    className="rounded border px-2 py-1 text-[11px] hover:bg-black/5 dark:hover:bg-white/10"
-                    style={{ borderColor: "var(--np-border)" }}
-                  >
-                    Reset
-                  </button>
-                </div>
-              )}
-            </div>
           </div>
 
           {/* Section 2: Standalone Offline Read-Only HTML */}
@@ -339,10 +296,10 @@ export const ShareModal: React.FC = () => {
             style={{ backgroundColor: "var(--np-canvas)", borderColor: "var(--np-border)" }}
           >
             <div>
-              <div className="font-medium">Export Read-Only HTML (Offline + Images)</div>
+              <div className="font-medium">Export Read-Only HTML (with Images)</div>
               <div className="mt-0.5 text-[11.5px]" style={{ color: "var(--np-muted)" }}>
-                Saves a single standalone <code>.html</code> file with embedded images &amp;
-                syntax colors. Opens in any browser without internet.
+                Saves a standalone <code>.html</code> file with embedded images &amp; syntax
+                colors.
               </div>
             </div>
             <button

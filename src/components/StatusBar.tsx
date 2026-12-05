@@ -8,9 +8,12 @@ export const StatusBar: React.FC = () => {
   if (!statusBarVisible) return null;
 
   const activeNote = notes.find((n) => n.id === activeTabId);
-  const formatLabel = activeNote?.filePath
+  const baseFormat = activeNote?.filePath
+    ? activeNote.format.toUpperCase()
+    : activeNote?.readOnly
     ? activeNote.format.toUpperCase()
     : "DRAFT";
+  const formatLabel = activeNote?.readOnly ? `READ-ONLY · ${baseFormat}` : baseFormat;
 
   return (
     <div

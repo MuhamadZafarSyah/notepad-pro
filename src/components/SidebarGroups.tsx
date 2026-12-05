@@ -135,9 +135,10 @@ export const SidebarGroups: React.FC = () => {
   }, [sidebarOpen]);
 
   const filteredNotes = useMemo(() => {
+    const persistent = notes.filter((n) => !n.readOnly);
     const q = search.trim().toLowerCase();
-    if (!q) return notes;
-    return notes.filter(
+    if (!q) return persistent;
+    return persistent.filter(
       (n) =>
         n.title.toLowerCase().includes(q) ||
         n.plainPreview.toLowerCase().includes(q)

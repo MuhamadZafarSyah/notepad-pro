@@ -18,6 +18,8 @@ export interface Note {
   plainPreview: string;
   updatedAt: string;
   createdAt: string;
+  readOnly?: boolean;
+  shareExpiresAt?: number | null;
 }
 
 export type ThemeMode = "system" | "light" | "dark";
