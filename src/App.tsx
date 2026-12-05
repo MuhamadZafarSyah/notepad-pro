@@ -6,6 +6,7 @@ import { MenuBar } from "./components/MenuBar";
 import { SidebarGroups } from "./components/SidebarGroups";
 import { StatusBar } from "./components/StatusBar";
 import { SettingsModal } from "./components/SettingsModal";
+import { ShareModal } from "./components/ShareModal";
 import { LightboxModal } from "./components/LightboxModal";
 import { UnsavedChangesModal } from "./components/UnsavedChangesModal";
 import { NoteEditor, type NoteEditorHandle } from "./components/editor/NoteEditor";
@@ -238,6 +239,7 @@ export const App: React.FC = () => {
 
       <StatusBar />
       <SettingsModal />
+      <ShareModal />
       <LightboxModal />
       <UnsavedChangesModal />
 

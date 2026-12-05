@@ -17,6 +17,7 @@ import {
   Paperclip,
   RemoveFormatting,
   Settings,
+  Share2,
   Table as TableIcon,
   Video,
 } from "lucide-react";
@@ -98,6 +99,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
     closeTab,
     setFindOpen,
     setSettingsOpen,
+    setShareOpen,
     toggleSidebar,
     updateSettings,
   } = useAppStore();
@@ -726,6 +728,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
               {renderItem("Save", "Ctrl+S", () => void saveActiveNote(false))}
               {renderItem("Save as...", "Ctrl+Shift+S", () => void saveActiveNote(true))}
               {renderItem("Export as PDF...", "Ctrl+P", onExportPdf)}
+              {renderItem("Share (Read-Only)...", "", () => setShareOpen(true))}
               <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
               {renderItem("Close tab", "Ctrl+W", () => {
                 if (activeTabId) void closeTab(activeTabId);
@@ -941,6 +944,16 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           )}
           </div>
         )}
+
+        <button
+          type="button"
+          onClick={() => setShareOpen(true)}
+          title="Share note (Read-Only)"
+          className="flex h-7 w-7 items-center justify-center rounded transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+          style={{ color: "var(--np-muted)" }}
+        >
+          <Share2 className="h-3.5 w-3.5" />
+        </button>
 
         <button
           type="button"

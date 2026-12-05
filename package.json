@@ -1,11 +1,12 @@
 {
   "name": "winpad",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:share": "tsc && vite build --mode share",
     "preview": "vite preview",
     "tauri": "tauri"
   },

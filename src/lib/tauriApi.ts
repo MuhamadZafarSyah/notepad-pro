@@ -32,6 +32,8 @@ export const api = {
     invoke<Record<string, boolean>>("check_files_exist", { paths }),
   revealInExplorer: (path: string) => invoke<void>("reveal_in_explorer", { path }),
   runMediaCleanup: () => invoke<number>("run_media_cleanup"),
+  readImageAsDataUrl: (path: string) =>
+    invoke<string>("read_image_as_data_url", { path }),
   readExternalFile: (path: string) =>
     invoke<ExternalFileContent>("read_external_file", { path }),
   writeExternalFile: (path: string, format: string, content: string) =>

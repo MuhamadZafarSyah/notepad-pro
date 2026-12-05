@@ -41,6 +41,7 @@ interface AppStore {
   findOpen: boolean;
   findReplaceMode: boolean;
   settingsOpen: boolean;
+  shareOpen: boolean;
   lightboxSrc: { src: string; name: string } | null;
   editorStats: EditorStats;
   toastMessage: string | null;
@@ -74,6 +75,7 @@ interface AppStore {
   toggleSidebar: () => void;
   setFindOpen: (open: boolean, replaceMode?: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
+  setShareOpen: (open: boolean) => void;
   setLightboxSrc: (val: { src: string; name: string } | null) => void;
   setEditorStats: (stats: EditorStats) => void;
   updateSettings: (
@@ -155,6 +157,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   findOpen: false,
   findReplaceMode: false,
   settingsOpen: false,
+  shareOpen: false,
   lightboxSrc: null,
   editorStats: { line: 1, col: 1, charCount: 0, mediaCount: 0 },
   toastMessage: null,
@@ -774,6 +777,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   setSettingsOpen: (open: boolean) => set({ settingsOpen: open }),
+  setShareOpen: (open: boolean) => set({ shareOpen: open }),
   setLightboxSrc: (val) => set({ lightboxSrc: val }),
   setEditorStats: (stats) => set({ editorStats: stats }),
 

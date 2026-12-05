@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-share/
 src-tauri/target/
 *.log
 .DS_Store

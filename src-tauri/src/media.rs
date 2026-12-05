@@ -198,3 +198,36 @@ pub fn run_media_cleanup(app: AppHandle, db: State<'_, DbState>) -> Result<usize
     let conn = db.0.lock().map_err(|_| "DB lock poisoned".to_string())?;
     cleanup_orphan_media_with_conn(&app, &conn)
 }
+
+/// Reads a local image file (up to 15 MB) as a base64 data URI for standalone HTML export.
+#[tauri::command]
+pub fn read_image_as_data_url(path: String) -> Result<String, String> {
+    let p = Path::new(&path);
+    if !p.is_file() {
+        return Err("Image file not found on disk".to_string());
+    }
+    let meta = fs::metadata(p).map_err(|e| format!("Failed to stat image: {e}"))?;
+    if meta.len() > 15 * 1024 * 1024 {
+        return Err("Image exceeds 15 MB embed limit".to_string());
+    }
+
+    let ext = p
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    let mime = match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "bmp" => "image/bmp",
+        "svg" => "image/svg+xml",
+        "avif" => "image/avif",
+        _ => return Err("Unsupported image format".to_string()),
+    };
+
+    let bytes = fs::read(p).map_err(|e| format!("Failed to read image: {e}"))?;
+    let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
+    Ok(format!("data:{mime};base64,{b64}"))
+}

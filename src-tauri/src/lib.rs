@@ -46,6 +46,7 @@ pub fn run() {
             media::check_files_exist,
             media::reveal_in_explorer,
             media::run_media_cleanup,
+            media::read_image_as_data_url,
             fs_ops::read_external_file,
             fs_ops::write_external_file,
             fs_ops::allow_asset_path,
