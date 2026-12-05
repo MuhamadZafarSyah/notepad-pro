@@ -69,24 +69,25 @@ function base64UrlToBytes(b64url: string): Uint8Array {
   return out;
 }
 
-async function compressDeflateRaw(input: Uint8Array): Promise<Uint8Array> {
-  const cs = new CompressionStream("deflate-raw");
-  const writer = cs.writable.getWriter();
-  const safeCopy = new Uint8Array(input);
-  await writer.write(safeCopy);
+async function runTransformStream(
+  stream: CompressionStream | DecompressionStream,
+  input: Uint8Array
+): Promise<Uint8Array> {
+  // Consume readable side first so stream never deadlocks on backpressure
+  const readPromise = new Response(stream.readable).arrayBuffer();
+  const writer = stream.writable.getWriter();
+  await writer.write(new Uint8Array(input));
   await writer.close();
-  const buf = await new Response(cs.readable).arrayBuffer();
+  const buf = await readPromise;
   return new Uint8Array(buf);
 }
 
+async function compressDeflateRaw(input: Uint8Array): Promise<Uint8Array> {
+  return runTransformStream(new CompressionStream("deflate-raw"), input);
+}
+
 async function decompressDeflateRaw(input: Uint8Array): Promise<Uint8Array> {
-  const ds = new DecompressionStream("deflate-raw");
-  const writer = ds.writable.getWriter();
-  const safeCopy = new Uint8Array(input);
-  await writer.write(safeCopy);
-  await writer.close();
-  const buf = await new Response(ds.readable).arrayBuffer();
-  return new Uint8Array(buf);
+  return runTransformStream(new DecompressionStream("deflate-raw"), input);
 }
 
 /** Replaces local-only media nodes with lightweight placeholders before URL encoding. */
@@ -137,8 +138,20 @@ export function stripLocalMediaForUrl(node: ShareDocNode): {
 export async function encodeSharePayload(payload: SharePayload): Promise<string> {
   const json = JSON.stringify(payload);
   const rawBytes = new TextEncoder().encode(json);
-  const compressed = await compressDeflateRaw(rawBytes);
-  return bytesToBase64Url(compressed);
+  try {
+    if (typeof CompressionStream !== "undefined") {
+      const compressed = await Promise.race([
+        compressDeflateRaw(rawBytes),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("Compression timeout")), 1200)
+        ),
+      ]);
+      return bytesToBase64Url(compressed);
+    }
+  } catch {
+    // Fallback to uncompressed Base64URL with `r.` prefix if CompressionStream stalls or fails
+  }
+  return `r.${bytesToBase64Url(rawBytes)}`;
 }
 
 export async function decodeSharePayload(hash: string): Promise<SharePayload> {
@@ -146,8 +159,13 @@ export async function decodeSharePayload(hash: string): Promise<SharePayload> {
   if (!clean) {
     throw new Error("EMPTY_HASH");
   }
-  const compressed = base64UrlToBytes(clean);
-  const rawBytes = await decompressDeflateRaw(compressed);
+  let rawBytes: Uint8Array;
+  if (clean.startsWith("r.")) {
+    rawBytes = base64UrlToBytes(clean.slice(2));
+  } else {
+    const compressed = base64UrlToBytes(clean);
+    rawBytes = await decompressDeflateRaw(compressed);
+  }
   const json = new TextDecoder().decode(rawBytes);
   const parsed = JSON.parse(json) as SharePayload;
   if (!parsed || parsed.v !== 1 || !parsed.doc || typeof parsed.doc !== "object") {

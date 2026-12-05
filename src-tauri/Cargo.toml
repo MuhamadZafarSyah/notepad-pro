@@ -1,6 +1,6 @@
 [package]
 name = "winpad"
-version = "1.2.0"
+version = "1.2.1"
 description = "WinPad — Rich Media Desktop Notepad"
 authors = ["WinPad"]
 edition = "2021"

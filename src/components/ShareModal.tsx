@@ -237,7 +237,11 @@ export const ShareModal: React.FC = () => {
               <input
                 type="text"
                 readOnly
-                value={encodingError ? `Error: ${encodingError}` : shareUrl}
+                value={
+                  encodingError
+                    ? `Error: ${encodingError}`
+                    : shareUrl || "Generating read-only link..."
+                }
                 onFocus={(e) => e.currentTarget.select()}
                 className="flex-1 rounded-md border px-2.5 py-1.5 font-mono text-[11.5px] outline-none select-all"
                 style={{
