@@ -50,7 +50,12 @@ export function toAssetUrl(localPath: string): string {
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif"]);
 const VIDEO_EXTS = new Set(["mp4", "webm", "mov", "m4v", "ogg"]);
 const AUDIO_EXTS = new Set(["mp3", "wav", "m4a", "aac", "flac", "opus", "weba", "oga"]);
-const NOTE_EXTS = new Set(["txt", "md", "wpnote", "log", "csv", ...CODE_FILE_EXTENSIONS]);
+const NOTE_EXTS = new Set(["txt", "md", "npro", "wpnote", "log", "csv", ...CODE_FILE_EXTENSIONS]);
+
+export function isRichNoteFormat(format: string): boolean {
+  const lower = format.trim().toLowerCase();
+  return lower === "npro" || lower === "wpnote";
+}
 
 export function getExtension(filePath: string): string {
   const idx = filePath.lastIndexOf(".");

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ClipboardPaste, Link2, X } from "lucide-react";
+import { ClipboardPaste, X } from "lucide-react";
 import { useAppStore } from "../stores/useAppStore";
 
 export const OpenSharedLinkModal: React.FC = () => {
@@ -53,46 +53,53 @@ export const OpenSharedLinkModal: React.FC = () => {
 
   return (
     <div
-      className="winpad-animate-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[1px]"
+      className="winpad-animate-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[1px]"
       onClick={() => setOpenLinkModalOpen(false)}
     >
       <form
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="winpad-open-link-title"
         onSubmit={(e) => void handleOpen(e)}
         onClick={(e) => e.stopPropagation()}
-        className="winpad-animate-modal w-[480px] max-w-[calc(100vw-24px)] rounded-xl border p-5 shadow-2xl select-none"
+        className="winpad-animate-modal w-full max-w-[440px] rounded-xl border p-5 shadow-2xl select-none"
         style={{
           backgroundColor: "var(--np-surface)",
           borderColor: "var(--np-border)",
           color: "var(--np-text)",
         }}
       >
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Link2 className="h-4 w-4" style={{ color: "var(--np-accent)" }} />
-            <h2 className="text-[15px] font-semibold">Open Shared Note Link</h2>
-          </div>
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="winpad-open-link-title" className="text-[15px] font-semibold">
+            Open shared note
+          </h2>
           <button
             type="button"
+            aria-label="Close dialog"
             onClick={() => setOpenLinkModalOpen(false)}
-            className="rounded p-1 hover:bg-black/5 dark:hover:bg-white/10"
+            className="flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:bg-black/6 active:scale-95 dark:hover:bg-white/10"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <p className="text-[12px]" style={{ color: "var(--np-muted)" }}>
-          Paste a <code>winpad://share/...</code> link below (or paste directly into any WinPad
-          tab with <code>Ctrl+V</code>) to open it in Read-Only mode.
-        </p>
+        <label
+          htmlFor="winpad-open-link-input"
+          className="mt-3 block text-[12px]"
+          style={{ color: "var(--np-muted)" }}
+        >
+          Paste a Notepad Pro share link to open it read-only.
+        </label>
 
-        <div className="mt-3 flex items-center gap-1.5">
+        <div className="mt-2 flex items-center gap-1.5">
           <input
+            id="winpad-open-link-input"
             autoFocus
             type="text"
             value={linkInput}
             onChange={(e) => setLinkInput(e.target.value)}
-            placeholder="winpad://share/..."
-            className="flex-1 rounded-md border px-2.5 py-1.5 font-mono text-[12px] outline-none"
+            placeholder="npro://share/..."
+            className="min-w-0 flex-1 rounded-md border px-2.5 py-2 font-mono text-[12px]"
             style={{
               backgroundColor: "var(--np-canvas)",
               borderColor: "var(--np-border)",
@@ -102,11 +109,10 @@ export const OpenSharedLinkModal: React.FC = () => {
           <button
             type="button"
             onClick={() => void handlePasteFromClipboard()}
-            title="Paste from clipboard"
-            className="flex h-[32px] items-center gap-1 rounded-md border px-2.5 text-[12px] hover:bg-black/5 dark:hover:bg-white/10"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[12px] transition-colors hover:bg-black/6 active:scale-95 dark:hover:bg-white/10"
             style={{ borderColor: "var(--np-border)" }}
           >
-            <ClipboardPaste className="h-3.5 w-3.5" />
+            <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Paste</span>
           </button>
         </div>
@@ -115,7 +121,7 @@ export const OpenSharedLinkModal: React.FC = () => {
           <button
             type="button"
             onClick={() => setOpenLinkModalOpen(false)}
-            className="rounded-md border px-3.5 py-1.5 hover:bg-black/5 dark:hover:bg-white/10"
+            className="h-9 rounded-md border px-3.5 transition-colors hover:bg-black/6 dark:hover:bg-white/10"
             style={{ borderColor: "var(--np-border)" }}
           >
             Cancel
@@ -123,10 +129,13 @@ export const OpenSharedLinkModal: React.FC = () => {
           <button
             type="submit"
             disabled={!linkInput.trim() || opening}
-            className="rounded-md px-4 py-1.5 font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-            style={{ backgroundColor: "var(--np-accent)" }}
+            className="h-9 rounded-md px-4 font-semibold transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-45"
+            style={{
+              backgroundColor: "var(--np-accent)",
+              color: "var(--np-accent-fg)",
+            }}
           >
-            {opening ? "Opening..." : "Open Read-Only"}
+            {opening ? "Opening..." : "Open note"}
           </button>
         </div>
       </form>

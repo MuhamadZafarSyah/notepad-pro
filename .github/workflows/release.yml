@@ -1,4 +1,4 @@
-name: Release WinPad
+name: Release Notepad Pro
 
 on:
   push:
@@ -47,8 +47,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: "WinPad ${{ github.ref_name }}"
-          releaseBody: "Download the latest WinPad release or update directly inside the app."
+          releaseName: "Notepad Pro ${{ github.ref_name }}"
+          releaseBody: "Download the latest Notepad Pro release or update directly inside the app."
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

@@ -145,7 +145,7 @@ fn code_text_to_tiptap_json(text: &str, language: &str) -> String {
     .to_string()
 }
 
-/// Reads an external `.wpnote`, `.txt`, `.md`, or source code/text file from disk.
+/// Reads an external `.npro` (or legacy `.wpnote`), `.txt`, `.md`, or source code/text file from disk.
 #[tauri::command]
 pub fn read_external_file(path: String) -> Result<ExternalFileContent, String> {
     let p = Path::new(&path);
@@ -169,15 +169,15 @@ pub fn read_external_file(path: String) -> Result<ExternalFileContent, String> {
         .unwrap_or("")
         .to_lowercase();
 
-    if ext == "wpnote" {
-        let parsed: Value =
-            serde_json::from_str(clean_raw).map_err(|e| format!("Invalid .wpnote JSON: {e}"))?;
+    if ext == "npro" || ext == "wpnote" {
+        let parsed: Value = serde_json::from_str(clean_raw)
+            .map_err(|e| format!("Invalid .{ext} JSON: {e}"))?;
         let doc = parsed.get("doc").cloned().unwrap_or(parsed);
         let content_json = serde_json::to_string(&doc).map_err(|e| e.to_string())?;
         Ok(ExternalFileContent {
             title,
             file_path: path,
-            format: "wpnote".to_string(),
+            format: ext,
             content_json,
             plain_preview: String::new(),
         })
@@ -224,7 +224,7 @@ pub fn get_startup_files() -> Vec<String> {
         .collect()
 }
 
-/// Writes note contents to disk as either `.txt` (plain text) or `.wpnote` (structured JSON).
+/// Writes note contents to disk as either `.txt` (plain text) or `.npro`/`.wpnote` (structured JSON).
 #[tauri::command]
 pub fn write_external_file(path: String, format: String, content: String) -> Result<(), String> {
     let p = Path::new(&path);
@@ -232,16 +232,16 @@ pub fn write_external_file(path: String, format: String, content: String) -> Res
         fs::create_dir_all(parent).map_err(|e| format!("Failed to create parent dir: {e}"))?;
     }
 
-    if format == "wpnote" {
+    if format == "npro" || format == "wpnote" {
         let doc: Value = serde_json::from_str(&content)
             .unwrap_or_else(|_| json!({ "type": "doc", "content": [] }));
         let wrapped = json!({
             "version": 1,
-            "app": "WinPad",
+            "app": "Notepad Pro",
             "doc": doc
         });
         let pretty = serde_json::to_string_pretty(&wrapped).map_err(|e| e.to_string())?;
-        fs::write(p, pretty).map_err(|e| format!("Failed to write .wpnote file: {e}"))?;
+        fs::write(p, pretty).map_err(|e| format!("Failed to write .{format} file: {e}"))?;
     } else {
         fs::write(p, content).map_err(|e| format!("Failed to write text file: {e}"))?;
     }
@@ -263,7 +263,7 @@ pub fn allow_asset_path(app: AppHandle, path: String) -> Result<bool, String> {
     }
 }
 
-/// Deletes an external file on disk (used when upgrading a `.txt` file to `.wpnote`).
+/// Deletes an external file on disk (used when upgrading a `.txt` file to `.npro`).
 #[tauri::command]
 pub fn delete_external_file(path: String) -> Result<(), String> {
     let p = Path::new(&path);
@@ -279,8 +279,8 @@ mod tests {
     use std::env;
 
     #[test]
-    fn roundtrip_txt_and_wpnote_files() {
-        let tmp_dir = env::temp_dir().join("winpad_fs_tests");
+    fn roundtrip_txt_and_npro_files() {
+        let tmp_dir = env::temp_dir().join("notepad_pro_fs_tests");
         let _ = fs::create_dir_all(&tmp_dir);
 
         let txt_path = tmp_dir.join("sample.txt");
@@ -297,7 +297,7 @@ mod tests {
         assert!(read_txt.content_json.contains("Line 1"));
         assert!(read_txt.content_json.contains("Line 2"));
 
-        let wp_path = tmp_dir.join("sample.wpnote");
+        let npro_path = tmp_dir.join("sample.npro");
         let doc_json = json!({
             "type": "doc",
             "content": [
@@ -308,17 +308,17 @@ mod tests {
         .to_string();
 
         write_external_file(
-            wp_path.to_string_lossy().to_string(),
-            "wpnote".to_string(),
+            npro_path.to_string_lossy().to_string(),
+            "npro".to_string(),
             doc_json,
         )
-        .expect("write wpnote");
+        .expect("write npro");
 
-        let read_wp =
-            read_external_file(wp_path.to_string_lossy().to_string()).expect("read wpnote");
-        assert_eq!(read_wp.format, "wpnote");
-        assert!(read_wp.content_json.contains("localImage"));
-        assert!(read_wp.content_json.contains("C:\\\\test.png") || read_wp.content_json.contains("C:\\test.png"));
+        let read_npro =
+            read_external_file(npro_path.to_string_lossy().to_string()).expect("read npro");
+        assert_eq!(read_npro.format, "npro");
+        assert!(read_npro.content_json.contains("localImage"));
+        assert!(read_npro.content_json.contains("C:\\\\test.png") || read_npro.content_json.contains("C:\\test.png"));
 
         let tsx_path = tmp_dir.join("Component.tsx");
         write_external_file(

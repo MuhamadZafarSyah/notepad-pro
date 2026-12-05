@@ -7,6 +7,7 @@ import {
   EMPTY_DOC_JSON,
   fileNameFromPath,
   getExtension,
+  isRichNoteFormat,
 } from "../lib/tauriApi";
 import {
   CODE_FILE_EXTENSIONS,
@@ -141,7 +142,7 @@ function makeUntitledNote(groupId: string | null = null): Note {
     groupId,
     pinned: false,
     filePath: null,
-    format: "wpnote",
+    format: "npro",
     contentJson: EMPTY_DOC_JSON,
     plainPreview: "",
     updatedAt: now,
@@ -542,10 +543,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
       filters: [
         {
           name: "All Supported Files",
-          extensions: ["wpnote", "txt", "md", "log", "csv", ...CODE_FILE_EXTENSIONS],
+          extensions: ["npro", "wpnote", "txt", "md", "log", "csv", ...CODE_FILE_EXTENSIONS],
         },
         { name: "Code Files", extensions: CODE_FILE_EXTENSIONS },
-        { name: "WinPad Note", extensions: ["wpnote"] },
+        { name: "Notepad Pro Note", extensions: ["npro", "wpnote"] },
         { name: "Text & Markdown", extensions: ["txt", "md", "log", "csv"] },
         { name: "All Files", extensions: ["*"] },
       ],
@@ -606,7 +607,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         groupId: null,
         pinned: false,
         filePath: null,
-        format: payload.format || "wpnote",
+        format: payload.format || "npro",
         contentJson,
         plainPreview,
         updatedAt: now,
@@ -650,7 +651,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       if (err instanceof ShareExpiredError) {
         get().showToast(`Share link for "${err.title}" has expired.`);
       } else {
-        get().showToast("Invalid or corrupted WinPad share link.");
+        get().showToast("Invalid or corrupted Notepad Pro share link.");
       }
       return false;
     }
@@ -696,27 +697,27 @@ export const useAppStore = create<AppStore>((set, get) => ({
     let replacedOldTxtPath: string | null = null;
     let forceSaveAs = saveAs || !!note.readOnly;
 
-    // If a .txt file now contains media, seamlessly upgrade & replace it with .wpnote (no duplicate file)
+    // If a .txt file now contains media, seamlessly upgrade & replace it with .npro (no duplicate file)
     if (!forceSaveAs && targetPath && targetFormat === "txt" && hasMedia) {
-      targetPath = targetPath.replace(/\.txt$/i, ".wpnote");
-      targetFormat = "wpnote";
+      targetPath = targetPath.replace(/\.txt$/i, ".npro");
+      targetFormat = "npro";
       if (oldPath && oldPath.toLowerCase() !== targetPath.toLowerCase()) {
         replacedOldTxtPath = oldPath;
       }
-    } else if (!forceSaveAs && targetPath && targetFormat !== "wpnote" && hasMedia) {
+    } else if (!forceSaveAs && targetPath && !isRichNoteFormat(targetFormat) && hasMedia) {
       forceSaveAs = true;
     }
 
     if (forceSaveAs || !targetPath) {
       const hasExistingExt = !!note.filePath && !!note.format;
       const defaultExt = hasMedia
-        ? "wpnote"
+        ? "npro"
         : hasExistingExt
         ? note.format
-        : "wpnote";
+        : "npro";
       const baseTitle = hasExistingExt
         ? note.title.replace(/\.[^.]+$/, "")
-        : note.title.replace(/\.(wpnote|txt|md)$/i, "");
+        : note.title.replace(/\.(npro|wpnote|txt|md)$/i, "");
       const suggestedName = (baseTitle || "Untitled").replace(/[\\/:*?"<>|]/g, "_");
       const defaultSaveName =
         !hasMedia &&
@@ -739,10 +740,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const chosen = await saveFileDialog({
         defaultPath: defaultSaveName,
         filters: hasMedia
-          ? [{ name: "WinPad Note (*.wpnote)", extensions: ["wpnote"] }]
+          ? [{ name: "Notepad Pro Note (*.npro)", extensions: ["npro"] }]
           : [
               ...codeFilter,
-              { name: "WinPad Note (*.wpnote)", extensions: ["wpnote"] },
+              { name: "Notepad Pro Note (*.npro)", extensions: ["npro"] },
               { name: "Text Document (*.txt)", extensions: ["txt"] },
               { name: "Markdown (*.md)", extensions: ["md"] },
               { name: "Code Files", extensions: CODE_FILE_EXTENSIONS },
@@ -753,7 +754,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       targetPath = chosen;
       const ext = getExtension(chosen);
       if (hasMedia) {
-        targetFormat = "wpnote";
+        targetFormat = "npro";
       } else if (ext) {
         targetFormat = ext;
       } else {
@@ -762,7 +763,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
 
     const plainText = docJsonToPlainText(note.contentJson);
-    const payload = targetFormat === "wpnote" ? note.contentJson : plainText;
+    const payload = isRichNoteFormat(targetFormat) ? note.contentJson : plainText;
 
     await api.writeExternalFile(targetPath, targetFormat, payload);
 
@@ -779,11 +780,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
       (oldDiskName !== null && note.title === oldDiskName);
     const newTitle = shouldUseDiskName ? diskFileName : note.title;
 
-    // If an untitled/plain note was saved as a code filee, upgrade its JSON to aA highlighted codeBlock
+    // If an untitled/plain note was saved as a code file, upgrade its JSON to a highlighted codeBlock
     const detectedLang =
       detectLanguageFromFormat(targetFormat) ?? detectLanguageFromFileName(targetPath);
     const nextContentJson =
-      targetFormat !== "wpnote" && detectedLang && !isCodeFormat(note.format)
+      !isRichNoteFormat(targetFormat) && detectedLang && !isCodeFormat(note.format)
         ? convertPlainTextToCodeBlockJson(plainText, detectedLang)
         : note.contentJson;
 
@@ -794,7 +795,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       format: targetFormat,
       contentJson: nextContentJson,
       plainPreview:
-        targetFormat === "wpnote" ? note.plainPreview : plainText.slice(0, 160),
+        isRichNoteFormat(targetFormat) ? note.plainPreview : plainText.slice(0, 160),
       updatedAt: new Date().toISOString(),
       readOnly: false,
       shareExpiresAt: null,
@@ -829,16 +830,16 @@ export const useAppStore = create<AppStore>((set, get) => ({
       if (targetPath) {
         let oldTxtToDelete: string | null = null;
         if (targetFormat === "txt" && hasMedia) {
-          const upgraded = targetPath.replace(/\.txt$/i, ".wpnote");
+          const upgraded = targetPath.replace(/\.txt$/i, ".npro");
           if (upgraded.toLowerCase() !== targetPath.toLowerCase()) {
             oldTxtToDelete = targetPath;
           }
           targetPath = upgraded;
-          targetFormat = "wpnote";
+          targetFormat = "npro";
         }
 
         const payload =
-          targetFormat === "wpnote"
+          isRichNoteFormat(targetFormat)
             ? note.contentJson
             : docJsonToPlainText(note.contentJson);
 

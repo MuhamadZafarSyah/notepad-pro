@@ -10,12 +10,38 @@ use uuid::Uuid;
 
 pub struct DbState(pub Mutex<Connection>);
 
-/// Returns the app's local data directory, creating it if missing.
+/// Returns the app's local data directory, migrating from legacy WinPad data if present.
 pub fn app_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_local_data_dir()
         .map_err(|e| format!("Failed to resolve app_local_data_dir: {e}"))?;
+
+    if !dir.join("app.db").exists() {
+        if let Some(parent) = dir.parent() {
+            let legacy_dir = parent.join("com.winpad.notepad");
+            if legacy_dir.join("app.db").is_file() {
+                let _ = fs::create_dir_all(&dir);
+                let _ = fs::copy(legacy_dir.join("app.db"), dir.join("app.db"));
+                let legacy_media = legacy_dir.join("media");
+                let new_media = dir.join("media");
+                if legacy_media.is_dir() {
+                    let _ = fs::create_dir_all(&new_media);
+                    if let Ok(entries) = fs::read_dir(&legacy_media) {
+                        for entry in entries.flatten() {
+                            let src = entry.path();
+                            if src.is_file() {
+                                if let Some(name) = src.file_name() {
+                                    let _ = fs::copy(&src, new_media.join(name));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fs::create_dir_all(&dir).map_err(|e| format!("Failed to create app data dir: {e}"))?;
     Ok(dir)
 }
@@ -44,7 +70,7 @@ pub fn init_db(app: &AppHandle) -> Result<DbState, String> {
             group_id TEXT NULL REFERENCES groups(id) ON DELETE SET NULL,
             pinned INTEGER NOT NULL DEFAULT 0,
             file_path TEXT NULL,
-            format TEXT NOT NULL DEFAULT 'wpnote',
+            format TEXT NOT NULL DEFAULT 'npro',
             content_json TEXT NOT NULL,
             plain_preview TEXT NOT NULL DEFAULT '',
             updated_at TEXT NOT NULL,
@@ -58,6 +84,11 @@ pub fn init_db(app: &AppHandle) -> Result<DbState, String> {
         ",
     )
     .map_err(|e| format!("Failed to initialize schema: {e}"))?;
+
+    let _ = conn.execute(
+        "UPDATE notes SET format = 'npro' WHERE format = 'wpnote' AND (file_path IS NULL OR LOWER(file_path) NOT LIKE '%.wpnote')",
+        [],
+    );
 
     Ok(DbState(Mutex::new(conn)))
 }

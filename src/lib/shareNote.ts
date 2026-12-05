@@ -1,4 +1,5 @@
-export const WINPAD_SHARE_PREFIX = "winpad://share/";
+export const NPRO_SHARE_PREFIX = "npro://share/";
+const LEGACY_WINPAD_SHARE_PREFIX = "winpad://share/";
 
 export interface ShareMark {
   type: string;
@@ -124,7 +125,7 @@ export function stripLocalMediaForUrl(node: ShareDocNode): {
           {
             type: "text",
             marks: [{ type: "italic" }],
-            text: `[${kindLabel}: ${fileName} — omitted from link; use Export HTML to include images]`,
+            text: `[${kindLabel}: ${fileName}, omitted from link. Use Export HTML to include images.]`,
           },
         ],
       };
@@ -183,17 +184,19 @@ export async function decodeSharePayload(tokenOrHash: string): Promise<SharePayl
 }
 
 export function buildShareLink(encoded: string): string {
-  return `${WINPAD_SHARE_PREFIX}${encoded}`;
+  return `${NPRO_SHARE_PREFIX}${encoded}`;
 }
 
-/** Extracts encoded share token from `winpad://share/...` or legacy `https://...#<token>` links. */
+/** Extracts encoded share token from `npro://share/...`, legacy `winpad://share/...`, or `#<token>` links. */
 export function extractShareToken(rawInput: string): string | null {
   const trimmed = rawInput.trim();
   if (!trimmed) return null;
 
-  if (trimmed.startsWith(WINPAD_SHARE_PREFIX)) {
-    const token = trimmed.slice(WINPAD_SHARE_PREFIX.length).trim();
-    return /^[A-Za-z0-9._-]+$/.test(token) && token.length >= 8 ? token : null;
+  for (const prefix of [NPRO_SHARE_PREFIX, LEGACY_WINPAD_SHARE_PREFIX]) {
+    if (trimmed.startsWith(prefix)) {
+      const token = trimmed.slice(prefix.length).trim();
+      return /^[A-Za-z0-9._-]+$/.test(token) && token.length >= 8 ? token : null;
+    }
   }
 
   const hashIdx = trimmed.indexOf("#");
@@ -207,9 +210,12 @@ export function extractShareToken(rawInput: string): string | null {
   return null;
 }
 
-export function isWinPadShareLink(rawInput: string): boolean {
+export function isNotepadProShareLink(rawInput: string): boolean {
   const trimmed = rawInput.trim();
-  if (trimmed.startsWith(WINPAD_SHARE_PREFIX)) {
+  if (
+    trimmed.startsWith(NPRO_SHARE_PREFIX) ||
+    trimmed.startsWith(LEGACY_WINPAD_SHARE_PREFIX)
+  ) {
     return extractShareToken(trimmed) !== null;
   }
   if (/^https?:\/\/.*share\.html#[A-Za-z0-9._-]+$/i.test(trimmed)) {
@@ -237,18 +243,18 @@ export function getShareLinkHealth(linkLength: number): {
   if (linkLength <= 4000) {
     return {
       level: "ok",
-      message: `${linkLength.toLocaleString()} chars · Optimal for chat & quick paste`,
+      message: `${linkLength.toLocaleString()} characters, ready to paste in chat.`,
     };
   }
   if (linkLength <= 16000) {
     return {
       level: "warn",
-      message: `${linkLength.toLocaleString()} chars · Long link; some chat apps may truncate very long messages`,
+      message: `${linkLength.toLocaleString()} characters. Long links may wrap in some chat apps.`,
     };
   }
   return {
     level: "too_long",
-    message: `${linkLength.toLocaleString()} chars · Very long note — Export Read-Only HTML is recommended`,
+    message: `${linkLength.toLocaleString()} characters. Very long note; Export HTML is more reliable.`,
   };
 }
 

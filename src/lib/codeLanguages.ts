@@ -328,7 +328,14 @@ export function detectLanguageFromFileName(fileNameOrPath: string): string | nul
 
 export function detectLanguageFromFormat(format: string): string | null {
   const lower = format.trim().toLowerCase();
-  if (!lower || lower === "wpnote" || lower === "txt" || lower === "log" || lower === "csv") {
+  if (
+    !lower ||
+    lower === "npro" ||
+    lower === "wpnote" ||
+    lower === "txt" ||
+    lower === "log" ||
+    lower === "csv"
+  ) {
     return null;
   }
   if (EXT_TO_LANG[lower]) return EXT_TO_LANG[lower];

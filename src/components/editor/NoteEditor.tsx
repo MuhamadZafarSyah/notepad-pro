@@ -39,7 +39,7 @@ import {
   isImagePath,
   isVideoPath,
 } from "../../lib/tauriApi";
-import { isWinPadShareLink } from "../../lib/shareNote";
+import { isNotepadProShareLink } from "../../lib/shareNote";
 import {
   detectLanguageFromFileName,
   detectLanguageFromFormat,
@@ -452,7 +452,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         },
         handlePaste: (view, event) => {
           const pastedPlain = event.clipboardData?.getData("text/plain")?.trim() ?? "";
-          if (pastedPlain && isWinPadShareLink(pastedPlain)) {
+          if (pastedPlain && isNotepadProShareLink(pastedPlain)) {
             event.preventDefault();
             void openSharedLinkRef.current(pastedPlain);
             return true;
@@ -475,7 +475,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             const hasImage = items.some((i) => i.type.startsWith("image/"));
             if (hasImage) {
               event.preventDefault();
-              showToast("Code files do not support embedded images. Use a .wpnote note.");
+              showToast("Code files do not support embedded images. Use a .npro note.");
               return true;
             }
             return false;
@@ -678,19 +678,19 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             for (const p of uniquePaths) {
               if (isImagePath(p)) {
                 if (isCodeFileRef.current) {
-                  showToast("Switch to a .wpnote tab to embed images.");
+                  showToast("Switch to a .npro tab to embed images.");
                 } else {
                   await insertImagePath(editor, p, "reference");
                 }
               } else if (isVideoPath(p)) {
                 if (isCodeFileRef.current) {
-                  showToast("Switch to a .wpnote tab to embed videos.");
+                  showToast("Switch to a .npro tab to embed videos.");
                 } else {
                   await insertVideoPath(editor, p);
                 }
               } else if (isAudioPath(p)) {
                 if (isCodeFileRef.current) {
-                  showToast("Switch to a .wpnote tab to embed audio.");
+                  showToast("Switch to a .npro tab to embed audio.");
                 } else {
                   await insertAudioPath(editor, p);
                 }
@@ -725,7 +725,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
     const insertImageFromPicker = useCallback(async () => {
       if (!editor) return;
       if (isCodeFileRef.current) {
-        showToast("Switch to a .wpnote tab to embed images.");
+        showToast("Switch to a .npro tab to embed images.");
         return;
       }
       const picked = await openFileDialog({
@@ -744,7 +744,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
     const insertVideoFromPicker = useCallback(async () => {
       if (!editor) return;
       if (isCodeFileRef.current) {
-        showToast("Switch to a .wpnote tab to embed videos.");
+        showToast("Switch to a .npro tab to embed videos.");
         return;
       }
       const picked = await openFileDialog({
@@ -761,7 +761,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
     const insertAudioFromPicker = useCallback(async () => {
       if (!editor) return;
       if (isCodeFileRef.current) {
-        showToast("Switch to a .wpnote tab to embed audio.");
+        showToast("Switch to a .npro tab to embed audio.");
         return;
       }
       const picked = await openFileDialog({
@@ -789,7 +789,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
     const pasteImageFromClipboard = useCallback(async () => {
       if (!editor) return;
       if (isCodeFileRef.current) {
-        showToast("Code files do not support embedded images. Use a .wpnote note.");
+        showToast("Code files do not support embedded images. Use a .npro note.");
         return;
       }
       const ok = await handleClipboardImagePaste(editor);
@@ -837,7 +837,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         onScroll={() => saveCurrentCursorState(activeNoteIdRef.current, editor)}
         onPasteCapture={(e) => {
           const pasted = e.clipboardData?.getData("text/plain")?.trim() ?? "";
-          if (pasted && isWinPadShareLink(pasted)) {
+          if (pasted && isNotepadProShareLink(pasted)) {
             e.preventDefault();
             e.stopPropagation();
             void openSharedLinkRef.current(pasted);
@@ -867,11 +867,11 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             }}
           >
             <div className="flex items-center gap-2">
-              <Lock className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--np-accent)" }} />
-              <span className="font-medium">Read-Only Shared Note</span>
+              <Lock className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--np-accent)" }} aria-hidden="true" />
+              <span className="font-medium">Read-only shared note</span>
               {activeNote.shareExpiresAt && (
                 <span className="text-[11px]" style={{ color: "var(--np-muted)" }}>
-                  · Expires {new Date(activeNote.shareExpiresAt).toLocaleString()}
+                  (expires {new Date(activeNote.shareExpiresAt).toLocaleString()})
                 </span>
               )}
             </div>
@@ -884,20 +884,23 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
                     showToast("Copied note content to clipboard.");
                   });
                 }}
-                className="flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11.5px] transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                className="flex h-7 items-center gap-1 rounded-md border px-2.5 text-[11.5px] transition-colors hover:bg-black/5 dark:hover:bg-white/10"
                 style={{ borderColor: "var(--np-border)" }}
               >
-                <Copy className="h-3 w-3" />
-                <span>Copy Content</span>
+                <Copy className="h-3 w-3" aria-hidden="true" />
+                <span>Copy text</span>
               </button>
               <button
                 type="button"
                 onClick={() => duplicateNoteAsEditable(activeNote.id)}
-                className="flex items-center gap-1 rounded-md px-2.5 py-1 text-[11.5px] font-medium text-white transition-opacity hover:opacity-90"
-                style={{ backgroundColor: "var(--np-accent)" }}
+                className="flex h-7 items-center gap-1 rounded-md px-2.5 text-[11.5px] font-semibold transition-opacity hover:opacity-90"
+                style={{
+                  backgroundColor: "var(--np-accent)",
+                  color: "var(--np-accent-fg)",
+                }}
               >
-                <FilePlus2 className="h-3 w-3" />
-                <span>Make Editable Copy</span>
+                <FilePlus2 className="h-3 w-3" aria-hidden="true" />
+                <span>Make editable copy</span>
               </button>
             </div>
           </div>

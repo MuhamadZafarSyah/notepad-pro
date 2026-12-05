@@ -1,12 +1,12 @@
 [package]
-name = "winpad"
-version = "1.3.0"
-description = "WinPad — Rich Media Desktop Notepad"
-authors = ["WinPad"]
+name = "notepad-pro"
+version = "1.4.0"
+description = "Notepad Pro — Rich Media Desktop Notepad"
+authors = ["Notepad Pro"]
 edition = "2021"
 
 [lib]
-name = "winpad_lib"
+name = "notepad_pro_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

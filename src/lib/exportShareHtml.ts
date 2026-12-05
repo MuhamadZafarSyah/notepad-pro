@@ -245,7 +245,7 @@ export async function buildStandaloneShareHtml(note: Note): Promise<{
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${safeTitle} — WinPad (Read-Only)</title>
+  <title>${safeTitle} - Notepad Pro (Read-Only)</title>
   <style>
     :root {
       --bg: #f3f3f3;
@@ -388,7 +388,7 @@ export async function buildStandaloneShareHtml(note: Note): Promise<{
 <body>
   <header class="topbar">
     <div class="title-wrap">
-      <span class="badge badge-ro">WinPad · Read-Only</span>
+      <span class="badge badge-ro">Notepad Pro · Read-Only</span>
       <span class="note-title">${safeTitle}</span>
       <span class="badge">${escapeHtml(formatBadge)}</span>
     </div>

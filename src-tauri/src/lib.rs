@@ -54,5 +54,5 @@ pub fn run() {
             fs_ops::get_startup_files,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running WinPad");
+        .expect("error while running Notepad Pro");
 }

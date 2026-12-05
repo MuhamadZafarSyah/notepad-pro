@@ -43,7 +43,7 @@ export const App: React.FC = () => {
     const state = useAppStore.getState();
     const note = state.notes.find((n) => n.id === state.activeTabId);
     const prevTitle = document.title;
-    document.title = note?.title?.replace(/\.wpnote$/i, "") || "Untitled";
+    document.title = note?.title?.replace(/\.(npro|wpnote)$/i, "") || "Untitled";
     requestAnimationFrame(() => {
       window.print();
       window.setTimeout(() => {
@@ -213,7 +213,7 @@ export const App: React.FC = () => {
         className="flex h-full items-center justify-center text-[13px]"
         style={{ backgroundColor: "var(--np-canvas)", color: "var(--np-muted)" }}
       >
-        Loading Notepad...
+        Loading Notepad Pro...
       </div>
     );
   }

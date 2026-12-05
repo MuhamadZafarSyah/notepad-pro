@@ -283,7 +283,7 @@ export const ShareViewerApp: React.FC = () => {
           });
           return;
         }
-        document.title = `${payload.title || "Untitled"} — WinPad (Read-Only)`;
+        document.title = `${payload.title || "Untitled"} - Notepad Pro (Read-Only)`;
         setState({ status: "ready", payload });
       } catch {
         setState({
@@ -336,7 +336,7 @@ export const ShareViewerApp: React.FC = () => {
             }}
           >
             <Lock className="h-3 w-3" />
-            WinPad · Read-Only
+            Notepad Pro · Read-Only
           </span>
 
           {state.status === "ready" && (
@@ -428,9 +428,9 @@ export const ShareViewerApp: React.FC = () => {
             }}
           >
             <FileText className="mx-auto mb-3 h-8 w-8 opacity-60" />
-            <h1 className="text-[16px] font-semibold">WinPad Read-Only Viewer</h1>
+            <h1 className="text-[16px] font-semibold">Notepad Pro Read-Only Viewer</h1>
             <p className="mt-2 text-[13px]" style={{ color: "var(--np-muted)" }}>
-              Open a share link generated from WinPad to view notes, tables, checklists, or
+              Open a share link generated from Notepad Pro to view notes, tables, checklists, or
               syntax-highlighted code safely in read-only mode.
             </p>
           </div>

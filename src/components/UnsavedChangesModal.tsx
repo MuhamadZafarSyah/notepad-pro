@@ -23,7 +23,7 @@ export const UnsavedChangesModal: React.FC = () => {
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="text-[16px] font-semibold">Notepad</h3>
+        <h3 className="text-[16px] font-semibold">Notepad Pro</h3>
         <p className="mt-2 text-[13px]" style={{ color: "var(--np-muted)" }}>
           Do you want to save changes to{" "}
           <span className="font-medium" style={{ color: "var(--np-text)" }}>

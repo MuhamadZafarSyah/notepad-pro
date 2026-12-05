@@ -5,7 +5,7 @@ export interface Group {
   createdAt: string;
 }
 
-export type NoteFormat = "wpnote" | "txt" | "md";
+export type NoteFormat = "npro" | "wpnote" | "txt" | "md";
 
 export interface Note {
   id: string;
