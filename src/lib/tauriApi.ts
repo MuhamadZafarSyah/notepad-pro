@@ -34,6 +34,12 @@ export const api = {
   runMediaCleanup: () => invoke<number>("run_media_cleanup"),
   readImageAsDataUrl: (path: string) =>
     invoke<string>("read_image_as_data_url", { path }),
+  readMediaFileBytes: (path: string) =>
+    invoke<ArrayBuffer>("read_media_file_bytes", { path }),
+  saveSharedMediaBytes: (ext: string, bytes: Uint8Array) =>
+    invoke<SavedMediaResult>("save_shared_media_bytes", bytes, {
+      headers: { "x-ext": ext },
+    }),
   readExternalFile: (path: string) =>
     invoke<ExternalFileContent>("read_external_file", { path }),
   writeExternalFile: (path: string, format: string, content: string) =>

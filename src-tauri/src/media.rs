@@ -231,3 +231,87 @@ pub fn read_image_as_data_url(path: String) -> Result<String, String> {
     let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
     Ok(format!("data:{mime};base64,{b64}"))
 }
+
+const MAX_SHARED_MEDIA_BYTES: usize = 50 * 1024 * 1024;
+
+fn sanitize_media_ext(raw_ext: &str) -> String {
+    let cleaned: String = raw_ext
+        .trim()
+        .trim_start_matches('.')
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .take(10)
+        .collect::<String>()
+        .to_lowercase();
+    if cleaned.is_empty() {
+        "bin".to_string()
+    } else {
+        cleaned
+    }
+}
+
+/// Reads raw bytes of a local media file (up to 50 MiB) for encrypted cloud sharing.
+#[tauri::command]
+pub fn read_media_file_bytes(path: String) -> Result<tauri::ipc::Response, String> {
+    let p = Path::new(&path);
+    if !p.is_file() {
+        return Err("Media file not found on disk".to_string());
+    }
+    let meta = fs::metadata(p).map_err(|e| format!("Failed to stat media file: {e}"))?;
+    if meta.len() > MAX_SHARED_MEDIA_BYTES as u64 {
+        return Err("Media file exceeds 50 MiB share limit".to_string());
+    }
+    let bytes = fs::read(p).map_err(|e| format!("Failed to read media file: {e}"))?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// Saves decrypted shared media bytes into the managed media folder and returns the local file path.
+#[tauri::command]
+pub fn save_shared_media_bytes(
+    app: AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<SavedMediaResult, String> {
+    let bytes = match request.body() {
+        tauri::ipc::InvokeBody::Raw(data) => data,
+        tauri::ipc::InvokeBody::Json(_) => {
+            return Err("Expected raw binary media payload".to_string())
+        }
+    };
+    if bytes.is_empty() {
+        return Err("Shared media payload is empty".to_string());
+    }
+    if bytes.len() > MAX_SHARED_MEDIA_BYTES {
+        return Err("Shared media payload exceeds 50 MiB limit".to_string());
+    }
+
+    let raw_ext = request
+        .headers()
+        .get("x-ext")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("bin");
+    let ext = sanitize_media_ext(raw_ext);
+    let id = Uuid::new_v4().to_string();
+    let dest = media_dir(&app)?.join(format!("shared_{id}.{ext}"));
+
+    fs::write(&dest, bytes).map_err(|e| format!("Failed to save shared media: {e}"))?;
+    let _ = app.asset_protocol_scope().allow_file(&dest);
+
+    Ok(SavedMediaResult {
+        id,
+        path: dest.to_string_lossy().to_string(),
+        width: 0,
+        height: 0,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sanitize_media_ext;
+
+    #[test]
+    fn sanitizes_shared_media_extension() {
+        assert_eq!(sanitize_media_ext(".PNG"), "png");
+        assert_eq!(sanitize_media_ext("../mp4"), "mp4");
+        assert_eq!(sanitize_media_ext("..."), "bin");
+    }
+}

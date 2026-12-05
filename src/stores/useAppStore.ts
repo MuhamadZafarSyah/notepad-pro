@@ -21,6 +21,12 @@ import {
   extractPlainTextFromDoc,
   ShareExpiredError,
 } from "../lib/shareNote";
+import {
+  CloudShareError,
+  decodeCloudShareToken,
+  isCloudShareLink,
+  isCloudShareToken,
+} from "../lib/cloudShare";
 import type { EditorStats, Group, Note, SessionState } from "../types/note";
 
 interface AppStore {
@@ -596,7 +602,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   openSharedLink: async (rawLink: string) => {
     try {
-      const payload = await decodeShareLink(rawLink);
+      if (isCloudShareLink(rawLink)) {
+        get().showToast("Downloading & decrypting shared note...");
+      }
+      const payload = await decodeShareLink(rawLink, async (token) => {
+        if (!isCloudShareToken(token)) return null;
+        return await decodeCloudShareToken(token);
+      });
       const now = new Date().toISOString();
       const contentJson = JSON.stringify(payload.doc);
       const plainPreview = extractPlainTextFromDoc(payload.doc).slice(0, 160);
@@ -650,6 +662,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     } catch (err) {
       if (err instanceof ShareExpiredError) {
         get().showToast(`Share link for "${err.title}" has expired.`);
+      } else if (err instanceof CloudShareError) {
+        get().showToast(err.message);
       } else {
         get().showToast("Invalid or corrupted Notepad Pro share link.");
       }

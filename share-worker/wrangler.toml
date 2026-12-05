@@ -1,0 +1,13 @@
+name = "notepad-pro-share"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+# Replace `bucket_name` below with your Cloudflare R2 bucket name.
+# Optional upload protection: run `npx wrangler secret put SHARE_UPLOAD_TOKEN`
+[[r2_buckets]]
+binding = "SHARES_BUCKET"
+bucket_name = "notepad-pro-shares"
+
+# Hourly cron to purge expired encrypted shares from R2 automatically
+[triggers]
+crons = ["0 * * * *"]

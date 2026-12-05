@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { save as saveFileDialog } from "@tauri-apps/plugin-dialog";
-import { AlertTriangle, Check, Copy, Download, Eye, X } from "lucide-react";
+import { AlertTriangle, Check, Copy, Download, Eye, Lock, X } from "lucide-react";
 import { useAppStore } from "../stores/useAppStore";
-import { api } from "../lib/tauriApi";
+import { api, docJsonHasMedia } from "../lib/tauriApi";
 import { buildStandaloneShareHtml } from "../lib/exportShareHtml";
 import {
   buildShareLink,
@@ -13,13 +13,30 @@ import {
   type ShareDocNode,
   type ShareExpiryOption,
 } from "../lib/shareNote";
+import {
+  createEncryptedCloudShare,
+  resolveShareEndpoint,
+} from "../lib/cloudShare";
 
-const EXPIRY_OPTIONS: Array<{ id: ShareExpiryOption; label: string }> = [
+const OFFLINE_EXPIRY_OPTIONS: Array<{ id: ShareExpiryOption; label: string }> = [
   { id: "never", label: "No expiry" },
   { id: "1h", label: "1 hour" },
   { id: "24h", label: "24 hours" },
   { id: "7d", label: "7 days" },
 ];
+
+const CLOUD_EXPIRY_OPTIONS: Array<{ id: ShareExpiryOption; label: string }> = [
+  { id: "1h", label: "1 hour" },
+  { id: "24h", label: "24 hours" },
+  { id: "7d", label: "7 days" },
+  { id: "30d", label: "30 days" },
+];
+
+function formatBytesCompact(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export const ShareModal: React.FC = () => {
   const {
@@ -31,17 +48,40 @@ export const ShareModal: React.FC = () => {
     showToast,
   } = useAppStore();
   const activeNote = notes.find((n) => n.id === activeTabId);
+  const activeNoteId = activeNote?.id;
+  const activeNoteTitle = activeNote?.title || "Untitled";
+  const activeNoteFormat = activeNote?.format || "npro";
+  const activeNoteContent = activeNote?.contentJson || '{"type":"doc","content":[]}';
 
   const [expiry, setExpiry] = useState<ShareExpiryOption>("never");
+  const [forceOfflineFallback, setForceOfflineFallback] = useState(false);
   const [shareLink, setShareLink] = useState("");
   const [generating, setGenerating] = useState(false);
   const [strippedMedia, setStrippedMedia] = useState(0);
+  const [cloudMeta, setCloudMeta] = useState<{
+    assetCount: number;
+    totalBytes: number;
+  } | null>(null);
   const [encodingError, setEncodingError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
 
+  const cloudEndpoint = resolveShareEndpoint();
+  const hasMedia = docJsonHasMedia(activeNoteContent);
+  const usingCloudShare = !forceOfflineFallback && hasMedia && !!cloudEndpoint;
+  const expiryOptions = usingCloudShare ? CLOUD_EXPIRY_OPTIONS : OFFLINE_EXPIRY_OPTIONS;
+
   useEffect(() => {
-    if (!shareOpen) return;
+    if (usingCloudShare && expiry === "never") {
+      setExpiry("24h");
+    }
+  }, [usingCloudShare, expiry]);
+
+  useEffect(() => {
+    if (!shareOpen) {
+      setForceOfflineFallback(false);
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setShareOpen(false);
     };
@@ -50,30 +90,79 @@ export const ShareModal: React.FC = () => {
   }, [shareOpen, setShareOpen]);
 
   useEffect(() => {
-    if (!shareOpen || !activeNote) return;
+    setForceOfflineFallback(false);
+  }, [activeNoteId, expiry]);
+
+  useEffect(() => {
+    if (!shareOpen || !activeNoteId) return;
+    if (usingCloudShare && expiry === "never") return;
     let cancelled = false;
 
     const generate = async () => {
       setGenerating(true);
       setEncodingError(null);
+      setCloudMeta(null);
+
       try {
-        const parsedDoc = JSON.parse(
-          activeNote.contentJson || '{"type":"doc","content":[]}'
-        ) as ShareDocNode;
-        const { node: cleanDoc, strippedCount } = stripLocalMediaForUrl(parsedDoc);
+        const parsedDoc = JSON.parse(activeNoteContent) as ShareDocNode;
+        const hasMedia = docJsonHasMedia(activeNoteContent);
         const ttlMs = expiryOptionToMs(expiry);
         const now = Date.now();
+        const exp = ttlMs ? now + ttlMs : null;
+
+        if (!forceOfflineFallback && hasMedia && cloudEndpoint) {
+          setShareLink("");
+          setStrippedMedia(0);
+          const result = await createEncryptedCloudShare({
+            title: activeNoteTitle,
+            format: activeNoteFormat,
+            exp,
+            doc: parsedDoc,
+            endpointUrl: cloudEndpoint,
+          });
+          if (cancelled) return;
+          setCloudMeta({
+            assetCount: result.assetCount,
+            totalBytes: result.totalBytes,
+          });
+          setShareLink(result.link);
+          return;
+        }
+
+        const { node: cleanDoc, strippedCount } = stripLocalMediaForUrl(parsedDoc);
         const encoded = await encodeSharePayload({
           v: 1,
-          title: activeNote.title || "Untitled",
-          format: activeNote.format || "npro",
+          title: activeNoteTitle,
+          format: activeNoteFormat,
           createdAt: now,
-          exp: ttlMs ? now + ttlMs : null,
+          exp,
           doc: cleanDoc,
         });
+        const offlineLink = buildShareLink(encoded);
+
+        if (
+          !forceOfflineFallback &&
+          !hasMedia &&
+          offlineLink.length > 8000 &&
+          cloudEndpoint
+        ) {
+          const result = await createEncryptedCloudShare({
+            title: activeNoteTitle,
+            format: activeNoteFormat,
+            exp,
+            doc: cleanDoc,
+            endpointUrl: cloudEndpoint,
+          });
+          if (cancelled) return;
+          setStrippedMedia(0);
+          setCloudMeta({ assetCount: 0, totalBytes: result.totalBytes });
+          setShareLink(result.link);
+          return;
+        }
+
         if (cancelled) return;
         setStrippedMedia(strippedCount);
-        setShareLink(buildShareLink(encoded));
+        setShareLink(offlineLink);
       } catch (err) {
         if (cancelled) return;
         setEncodingError(
@@ -89,7 +178,16 @@ export const ShareModal: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [shareOpen, activeNote, expiry]);
+  }, [
+    shareOpen,
+    activeNoteId,
+    activeNoteTitle,
+    activeNoteFormat,
+    activeNoteContent,
+    expiry,
+    cloudEndpoint,
+    forceOfflineFallback,
+  ]);
 
   if (!shareOpen || !activeNote) return null;
 
@@ -196,7 +294,7 @@ export const ShareModal: React.FC = () => {
               aria-label="Link expiration"
               className="inline-flex rounded-lg bg-black/6 p-0.5 dark:bg-white/6"
             >
-              {EXPIRY_OPTIONS.map((opt) => {
+              {expiryOptions.map((opt) => {
                 const active = expiry === opt.id;
                 return (
                   <button
@@ -235,7 +333,9 @@ export const ShareModal: React.FC = () => {
                 encodingError
                   ? ""
                   : generating && !shareLink
-                  ? "Generating link..."
+                  ? cloudEndpoint
+                    ? "Encrypting & uploading..."
+                    : "Generating link..."
                   : shareLink
               }
               placeholder={encodingError ? "Link unavailable" : undefined}
@@ -282,20 +382,37 @@ export const ShareModal: React.FC = () => {
           </div>
 
           {encodingError ? (
+            <div role="alert" className="mt-2.5 space-y-1.5 text-[11.5px]">
+              <p className="text-red-700 dark:text-red-400">{encodingError}</p>
+              <button
+                type="button"
+                onClick={() => setForceOfflineFallback(true)}
+                className="font-medium underline underline-offset-2 hover:opacity-80"
+                style={{ color: "var(--np-accent)" }}
+              >
+                Use text-only offline link
+              </button>
+            </div>
+          ) : cloudMeta ? (
             <p
-              role="alert"
-              className="mt-2 text-[11.5px] text-red-700 dark:text-red-400"
+              className="mt-2.5 flex items-center gap-1.5 text-[11.5px]"
+              style={{ color: "var(--np-muted)" }}
             >
-              {encodingError}
-            </p>
-          ) : strippedMedia > 0 ? (
-            <p className="mt-2.5 flex items-start gap-1.5 text-[11.5px] text-[#92400e] dark:text-[#fcd34d]">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
-                {strippedMedia} local media item(s) omitted from the link. Use Export HTML
-                below to include images.
+                {cloudMeta.assetCount > 0
+                  ? `End-to-end encrypted with ${cloudMeta.assetCount} media attachment(s) (${formatBytesCompact(cloudMeta.totalBytes)}).`
+                  : `End-to-end encrypted relay (${formatBytesCompact(cloudMeta.totalBytes)}) to keep link short.`}
               </span>
             </p>
+          ) : strippedMedia > 0 ? (
+            <div className="mt-2.5 flex items-start gap-1.5 text-[11.5px] text-[#92400e] dark:text-[#fcd34d]">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {strippedMedia} media item(s) omitted from the link. Use Export HTML below
+                to include images.
+              </span>
+            </div>
           ) : health.level === "too_long" && shareLink ? (
             <p className="mt-2 text-[11.5px] text-[#92400e] dark:text-[#fcd34d]">
               {health.message}

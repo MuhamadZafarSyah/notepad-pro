@@ -23,7 +23,7 @@ export interface SharePayload {
   doc: ShareDocNode;
 }
 
-export type ShareExpiryOption = "never" | "1h" | "24h" | "7d";
+export type ShareExpiryOption = "never" | "1h" | "24h" | "7d" | "30d";
 
 export class ShareExpiredError extends Error {
   title: string;
@@ -44,6 +44,8 @@ export function expiryOptionToMs(opt: ShareExpiryOption): number | null {
       return 24 * 60 * 60 * 1000;
     case "7d":
       return 7 * 24 * 60 * 60 * 1000;
+    case "30d":
+      return 30 * 24 * 60 * 60 * 1000;
     default:
       return null;
   }
@@ -57,7 +59,7 @@ export function isSafeShareHref(raw: unknown): string | null {
   return null;
 }
 
-function bytesToBase64Url(bytes: Uint8Array): string {
+export function bytesToBase64Url(bytes: Uint8Array): string {
   const CHUNK = 0x8000;
   let binary = "";
   for (let i = 0; i < bytes.length; i += CHUNK) {
@@ -66,7 +68,7 @@ function bytesToBase64Url(bytes: Uint8Array): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
-function base64UrlToBytes(b64url: string): Uint8Array {
+export function base64UrlToBytes(b64url: string): Uint8Array {
   const padded = b64url.replace(/-/g, "+").replace(/_/g, "/");
   const padLen = (4 - (padded.length % 4)) % 4;
   const b64 = padded + "=".repeat(padLen);
@@ -91,11 +93,11 @@ async function runTransformStream(
   return new Uint8Array(buf);
 }
 
-async function compressDeflateRaw(input: Uint8Array): Promise<Uint8Array> {
+export async function compressDeflateRaw(input: Uint8Array): Promise<Uint8Array> {
   return runTransformStream(new CompressionStream("deflate-raw"), input);
 }
 
-async function decompressDeflateRaw(input: Uint8Array): Promise<Uint8Array> {
+export async function decompressDeflateRaw(input: Uint8Array): Promise<Uint8Array> {
   return runTransformStream(new DecompressionStream("deflate-raw"), input);
 }
 
@@ -224,12 +226,17 @@ export function isNotepadProShareLink(rawInput: string): boolean {
   return false;
 }
 
-export async function decodeShareLink(rawInput: string): Promise<SharePayload> {
+export async function decodeShareLink(
+  rawInput: string,
+  customResolver?: (token: string) => Promise<SharePayload | null>
+): Promise<SharePayload> {
   const token = extractShareToken(rawInput);
   if (!token) {
     throw new Error("INVALID_SHARE_LINK");
   }
-  const payload = await decodeSharePayload(token);
+  const payload =
+    (customResolver ? await customResolver(token) : null) ??
+    (await decodeSharePayload(token));
   if (payload.exp && Date.now() > payload.exp) {
     throw new ShareExpiredError(payload.title || "Untitled", payload.exp);
   }
