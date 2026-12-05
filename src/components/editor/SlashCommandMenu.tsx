@@ -245,7 +245,7 @@ export const SlashCommandMenu: React.FC<SlashCommandMenuProps> = ({
     <div
       ref={listRef}
       onMouseDown={(e) => e.preventDefault()}
-      className="fixed z-50 max-h-[330px] w-[316px] overflow-y-auto rounded-xl border p-1.5 shadow-2xl select-none"
+      className="winpad-animate-pop fixed z-50 max-h-[330px] w-[316px] overflow-y-auto rounded-xl border p-1.5 shadow-2xl select-none"
       style={{
         top: topPos,
         left: leftPos,

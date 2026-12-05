@@ -148,12 +148,12 @@ export const SettingsModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[1px]"
+      className="winpad-animate-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[1px]"
       onClick={() => setSettingsOpen(false)}
     >
       <div
         ref={dropdownRef}
-        className="max-h-[88vh] w-[540px] overflow-y-auto rounded-xl border p-5 shadow-2xl"
+        className="winpad-animate-modal max-h-[88vh] w-[540px] overflow-y-auto rounded-xl border p-5 shadow-2xl"
         style={{
           backgroundColor: "var(--np-surface)",
           borderColor: "var(--np-border)",

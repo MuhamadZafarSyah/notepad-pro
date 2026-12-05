@@ -97,6 +97,7 @@ export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({ editor
       shouldShow={({ state }) => {
         if (state.selection.empty) return false;
         if (state.selection instanceof NodeSelection) return false;
+        if (state.selection.$from.parent.type.name === "codeBlock") return false;
         return true;
       }}
     >
@@ -107,7 +108,7 @@ export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({ editor
             e.preventDefault();
           }
         }}
-        className="relative flex items-center gap-0.5 rounded-xl border px-1.5 py-1 shadow-2xl select-none"
+        className="winpad-animate-pop relative flex items-center gap-0.5 rounded-xl border px-1.5 py-1 shadow-2xl select-none"
         style={{
           backgroundColor: "var(--np-surface)",
           borderColor: "var(--np-border)",

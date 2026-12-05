@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import { EditorState } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -18,6 +19,8 @@ import Highlight from "@tiptap/extension-highlight";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { LocalAudioNode, LocalImageNode, LocalVideoNode } from "./mediaExtensions";
+import { WinPadCodeBlock } from "./codeBlockExtension";
+import { BlockFocusExtension } from "./blockFocusExtension";
 import { FindHighlightExtension } from "./findHighlight";
 import {
   SlashCommandMenu,
@@ -32,9 +35,14 @@ import {
   fileNameFromPath,
   isAudioPath,
   isImagePath,
-  isNoteFilePath,
   isVideoPath,
 } from "../../lib/tauriApi";
+import {
+  detectLanguageFromFileName,
+  detectLanguageFromFormat,
+  isCodeFormat,
+  lowlight,
+} from "../../lib/codeLanguages";
 import { useAppStore } from "../../stores/useAppStore";
 import { FindBar } from "../FindBar";
 
@@ -62,6 +70,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
   ({ onEditorChange, onTransactionTick }, ref) => {
     const {
       notes,
+      openTabIds,
       activeTabId,
       wordWrap,
       zoomLevel,
@@ -76,13 +85,22 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
     } = useAppStore();
 
     const activeNote = notes.find((n) => n.id === activeTabId);
+    const isCodeFile = !!activeNote && isCodeFormat(activeNote.format);
+    const activeCodeLanguage = activeNote
+      ? detectLanguageFromFormat(activeNote.format) ??
+        detectLanguageFromFileName(activeNote.filePath ?? activeNote.title)
+      : null;
+    const isCodeFileRef = useRef(isCodeFile);
+    isCodeFileRef.current = isCodeFile;
     const activeNoteIdRef = useRef<string | null>(activeTabId);
     const isHydratingRef = useRef(false);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const cursorMemoryRef = useRef<Record<string, CursorMemory>>({});
+    const editorStateMemoryRef = useRef<Record<string, EditorState>>({});
 
     const [dragHover, setDragHover] = useState(false);
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+    const [tabSwitchTick, setTabSwitchTick] = useState(0);
 
     const [slashState, setSlashState] = useState<{
       open: boolean;
@@ -309,6 +327,11 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       extensions: [
         StarterKit.configure({
           heading: { levels: [1, 2, 3, 4, 5, 6] },
+          codeBlock: false,
+        }),
+        WinPadCodeBlock.configure({
+          lowlight,
+          defaultLanguage: "plaintext",
         }),
         Placeholder.configure({
           placeholder:
@@ -337,6 +360,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         TextAlign.configure({
           types: ["heading", "paragraph"],
         }),
+        BlockFocusExtension,
         FindHighlightExtension,
         LocalImageNode,
         LocalVideoNode,
@@ -416,7 +440,25 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
           }
           return false;
         },
-        handlePaste: (_view, event) => {
+        handlePaste: (view, event) => {
+          if (isCodeFileRef.current) {
+            const plain = event.clipboardData?.getData("text/plain");
+            if (plain !== undefined && plain.length > 0) {
+              event.preventDefault();
+              const normalized = plain.replace(/\r\n/g, "\n");
+              view.dispatch(view.state.tr.insertText(normalized));
+              return true;
+            }
+            const items = Array.from(event.clipboardData?.items ?? []);
+            const hasImage = items.some((i) => i.type.startsWith("image/"));
+            if (hasImage) {
+              event.preventDefault();
+              showToast("Code files do not support embedded images. Use a .wpnote note.");
+              return true;
+            }
+            return false;
+          }
+
           const items = Array.from(event.clipboardData?.items ?? []);
           const imageItem = items.find((i) => i.type.startsWith("image/"));
           const htmlData = event.clipboardData?.getData("text/html") ?? "";
@@ -462,22 +504,82 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       onEditorChange?.(editor ?? null);
     }, [editor, onEditorChange]);
 
-    // Hydrate editor & restore previous focus/cursor/scroll when switching tabs
+    const createIsolatedEditorState = useCallback((ed: Editor, contentJson: string) => {
+      let docNode;
+      try {
+        const parsed = JSON.parse(contentJson || EMPTY_DOC_JSON);
+        docNode = ed.schema.nodeFromJSON(parsed);
+      } catch {
+        docNode = ed.schema.nodeFromJSON(JSON.parse(EMPTY_DOC_JSON));
+      }
+      return EditorState.create({
+        schema: ed.schema,
+        doc: docNode,
+        plugins: ed.state.plugins,
+      });
+    }, []);
+
+    // Drop cached editor state & cursor memory for closed tabs so Undo history never leaks
+    useEffect(() => {
+      const openSet = new Set(openTabIds);
+      for (const id of Object.keys(editorStateMemoryRef.current)) {
+        if (!openSet.has(id)) {
+          delete editorStateMemoryRef.current[id];
+          delete cursorMemoryRef.current[id];
+        }
+      }
+    }, [openTabIds]);
+
+    // Hydrate editor with per-tab isolated EditorState (separate Undo/Redo history per tab)
     useEffect(() => {
       const prevId = activeNoteIdRef.current;
       if (prevId && prevId !== activeTabId && editor) {
         saveCurrentCursorState(prevId, editor);
+        if (useAppStore.getState().openTabIds.includes(prevId)) {
+          editorStateMemoryRef.current[prevId] = editor.view.state;
+        } else {
+          delete editorStateMemoryRef.current[prevId];
+          delete cursorMemoryRef.current[prevId];
+        }
       }
 
       activeNoteIdRef.current = activeTabId;
       if (!editor || !activeNote) return;
 
+      const codeStorage = editor.storage.codeBlock as
+        | { codeFileMode: boolean; codeLanguage: string | null }
+        | undefined;
+      if (codeStorage) {
+        codeStorage.codeFileMode = isCodeFile;
+        codeStorage.codeLanguage = activeCodeLanguage;
+      }
+      const focusStorage = editor.storage.winpadBlockFocus as
+        | { enabled: boolean }
+        | undefined;
+      if (focusStorage) {
+        focusStorage.enabled = !isCodeFile;
+      }
+      if (prevId && prevId !== activeTabId) {
+        setTabSwitchTick((t) => t + 1);
+      }
+
       isHydratingRef.current = true;
       try {
-        const parsed = JSON.parse(activeNote.contentJson || EMPTY_DOC_JSON);
-        editor.commands.setContent(parsed, false);
-      } catch {
-        editor.commands.setContent(JSON.parse(EMPTY_DOC_JSON), false);
+        const cachedState = activeTabId
+          ? editorStateMemoryRef.current[activeTabId]
+          : undefined;
+        const canReuseCached =
+          cachedState &&
+          (!isCodeFile ||
+            (cachedState.doc.childCount === 1 &&
+              cachedState.doc.firstChild?.type.name === "codeBlock"));
+        const nextState = canReuseCached
+          ? cachedState
+          : createIsolatedEditorState(editor, activeNote.contentJson);
+        editor.view.updateState(nextState);
+        if (activeTabId) {
+          editorStateMemoryRef.current[activeTabId] = nextState;
+        }
       } finally {
         isHydratingRef.current = false;
       }
@@ -494,12 +596,44 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             scrollContainerRef.current.scrollTop = saved.scrollTop;
           }
         } else {
-          editor.commands.focus("end");
+          editor.commands.focus(isCodeFile ? "start" : "end");
         }
         computeStats(editor);
         onTransactionTick?.();
       });
     }, [activeTabId, editor]);
+
+    // Sync code-file mode & re-hydrate if a plain/untitled tab is saved as a code file
+    useEffect(() => {
+      if (!editor || !activeNote) return;
+      const codeStorage = editor.storage.codeBlock as
+        | { codeFileMode: boolean; codeLanguage: string | null }
+        | undefined;
+      if (codeStorage) {
+        codeStorage.codeFileMode = isCodeFile;
+        codeStorage.codeLanguage = activeCodeLanguage;
+      }
+      const focusStorage = editor.storage.winpadBlockFocus as
+        | { enabled: boolean }
+        | undefined;
+      if (focusStorage) {
+        focusStorage.enabled = !isCodeFile;
+      }
+      if (
+        isCodeFile &&
+        (editor.state.doc.childCount !== 1 ||
+          editor.state.doc.firstChild?.type.name !== "codeBlock")
+      ) {
+        isHydratingRef.current = true;
+        try {
+          const nextState = createIsolatedEditorState(editor, activeNote.contentJson);
+          editor.view.updateState(nextState);
+          editorStateMemoryRef.current[activeNote.id] = nextState;
+        } finally {
+          isHydratingRef.current = false;
+        }
+      }
+    }, [editor, activeNote?.format, isCodeFile, activeCodeLanguage, createIsolatedEditorState]);
 
     // Listen to native Tauri drag-and-drop events (with cancellation guard for StrictMode)
     useEffect(() => {
@@ -519,15 +653,25 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             const uniquePaths = Array.from(new Set(event.payload.paths));
             for (const p of uniquePaths) {
               if (isImagePath(p)) {
-                await insertImagePath(editor, p, "reference");
+                if (isCodeFileRef.current) {
+                  showToast("Switch to a .wpnote tab to embed images.");
+                } else {
+                  await insertImagePath(editor, p, "reference");
+                }
               } else if (isVideoPath(p)) {
-                await insertVideoPath(editor, p);
+                if (isCodeFileRef.current) {
+                  showToast("Switch to a .wpnote tab to embed videos.");
+                } else {
+                  await insertVideoPath(editor, p);
+                }
               } else if (isAudioPath(p)) {
-                await insertAudioPath(editor, p);
-              } else if (isNoteFilePath(p)) {
-                await openExternalFilePath(p);
+                if (isCodeFileRef.current) {
+                  showToast("Switch to a .wpnote tab to embed audio.");
+                } else {
+                  await insertAudioPath(editor, p);
+                }
               } else {
-                showToast(`Unsupported file type: ${fileNameFromPath(p)}`);
+                await openExternalFilePath(p);
               }
             }
           }
@@ -556,6 +700,10 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
 
     const insertImageFromPicker = useCallback(async () => {
       if (!editor) return;
+      if (isCodeFileRef.current) {
+        showToast("Switch to a .wpnote tab to embed images.");
+        return;
+      }
       const picked = await openFileDialog({
         multiple: true,
         filters: [
@@ -567,10 +715,14 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       for (const p of list) {
         await insertImagePath(editor, p, "reference");
       }
-    }, [editor, insertImagePath]);
+    }, [editor, insertImagePath, showToast]);
 
     const insertVideoFromPicker = useCallback(async () => {
       if (!editor) return;
+      if (isCodeFileRef.current) {
+        showToast("Switch to a .wpnote tab to embed videos.");
+        return;
+      }
       const picked = await openFileDialog({
         multiple: true,
         filters: [{ name: "Videos", extensions: ["mp4", "webm", "mov", "m4v", "ogg"] }],
@@ -580,10 +732,14 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       for (const p of list) {
         await insertVideoPath(editor, p);
       }
-    }, [editor, insertVideoPath]);
+    }, [editor, insertVideoPath, showToast]);
 
     const insertAudioFromPicker = useCallback(async () => {
       if (!editor) return;
+      if (isCodeFileRef.current) {
+        showToast("Switch to a .wpnote tab to embed audio.");
+        return;
+      }
       const picked = await openFileDialog({
         multiple: true,
         filters: [
@@ -598,7 +754,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       for (const p of list) {
         await insertAudioPath(editor, p);
       }
-    }, [editor, insertAudioPath]);
+    }, [editor, insertAudioPath, showToast]);
 
     useEffect(() => {
       pickerRefs.current.insertImage = insertImageFromPicker;
@@ -608,6 +764,10 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
 
     const pasteImageFromClipboard = useCallback(async () => {
       if (!editor) return;
+      if (isCodeFileRef.current) {
+        showToast("Code files do not support embedded images. Use a .wpnote note.");
+        return;
+      }
       const ok = await handleClipboardImagePaste(editor);
       if (!ok) {
         showToast("No image found in clipboard.");
@@ -666,7 +826,15 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         <FindBar editor={editor} />
 
         <div
-          className={`print-editor-pad min-h-full px-6 py-4 ${wordWrap ? "whitespace-pre-wrap" : "whitespace-pre"}`}
+          className={`print-editor-pad min-h-full px-6 py-4 ${
+            wordWrap ? "whitespace-pre-wrap" : "whitespace-pre"
+          } ${isCodeFile ? "winpad-code-file" : ""} ${
+            tabSwitchTick > 0
+              ? tabSwitchTick % 2 === 0
+                ? "winpad-editor-switch-a"
+                : "winpad-editor-switch-b"
+              : ""
+          }`}
           style={{
             fontFamily: cssFontFamily,
             fontWeight,
@@ -694,9 +862,9 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
 
         {/* Drag & Drop overlay */}
         {dragHover && (
-          <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-[#0067c0]/10 backdrop-blur-[1px]">
+          <div className="winpad-animate-backdrop pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-[#0067c0]/10 backdrop-blur-[1px]">
             <div
-              className="rounded-xl border-2 border-dashed px-8 py-5 text-center shadow-lg"
+              className="winpad-animate-modal rounded-xl border-2 border-dashed px-8 py-5 text-center shadow-lg"
               style={{
                 backgroundColor: "var(--np-surface)",
                 borderColor: "var(--np-accent)",
@@ -705,7 +873,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             >
               <div className="text-[15px] font-semibold">Drop file to embed or open</div>
               <div className="mt-1 text-[12px]" style={{ color: "var(--np-muted)" }}>
-                Images, videos & audio link from disk · .txt / .wpnote open in a new tab
+                Images, videos &amp; audio link from disk · Text &amp; code files open in a new tab
               </div>
             </div>
           </div>
@@ -714,7 +882,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         {/* Right-click context menu */}
         {contextMenu && (
           <div
-            className="fixed z-50 w-56 rounded-lg border p-1 text-[12.5px] shadow-xl select-none"
+            className="winpad-animate-pop fixed z-50 w-56 rounded-lg border p-1 text-[12.5px] shadow-xl select-none"
             style={{
               top: Math.min(contextMenu.y, window.innerHeight - 240),
               left: Math.min(contextMenu.x, window.innerWidth - 230),

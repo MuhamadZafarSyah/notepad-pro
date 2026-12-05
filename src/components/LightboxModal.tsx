@@ -18,7 +18,7 @@ export const LightboxModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/85 p-6"
+      className="winpad-animate-backdrop fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/85 p-6"
       onClick={() => setLightboxSrc(null)}
     >
       <div
@@ -30,7 +30,7 @@ export const LightboxModal: React.FC = () => {
           <button
             type="button"
             onClick={() => void api.revealInExplorer(lightboxSrc.src)}
-            className="flex items-center gap-1.5 rounded bg-white/10 px-2.5 py-1 text-[12px] hover:bg-white/20"
+            className="flex items-center gap-1.5 rounded bg-white/10 px-2.5 py-1 text-[12px] transition-colors hover:bg-white/20"
           >
             <FolderOpen className="h-3.5 w-3.5" />
             Reveal in Explorer
@@ -38,7 +38,7 @@ export const LightboxModal: React.FC = () => {
           <button
             type="button"
             onClick={() => setLightboxSrc(null)}
-            className="rounded bg-white/10 p-1.5 hover:bg-white/20"
+            className="rounded bg-white/10 p-1.5 transition-colors hover:bg-white/20"
           >
             <X className="h-4 w-4" />
           </button>
@@ -49,7 +49,7 @@ export const LightboxModal: React.FC = () => {
         src={toAssetUrl(lightboxSrc.src)}
         alt={lightboxSrc.name}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[82vh] max-w-[90vw] rounded-lg object-contain shadow-2xl"
+        className="winpad-animate-modal max-h-[82vh] max-w-[90vw] rounded-lg object-contain shadow-2xl"
       />
     </div>
   );

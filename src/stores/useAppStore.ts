@@ -8,6 +8,13 @@ import {
   fileNameFromPath,
   getExtension,
 } from "../lib/tauriApi";
+import {
+  CODE_FILE_EXTENSIONS,
+  convertPlainTextToCodeBlockJson,
+  detectLanguageFromFileName,
+  detectLanguageFromFormat,
+  isCodeFormat,
+} from "../lib/codeLanguages";
 import type { EditorStats, Group, Note, SessionState } from "../types/note";
 
 interface AppStore {
@@ -324,7 +331,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       return;
     }
 
-    // Discard unsaved edits: revert to last saved snapshot or drop if never saved
+    // Discard unsaved eedits: reveertt to last saved snapshot or drop if never saved
     const snapshot = state.savedSnapshots[noteId];
     set((s) => {
       const nextDirty = { ...s.dirtyMap };
@@ -510,9 +517,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const selected = await openFileDialog({
       multiple: false,
       filters: [
-        { name: "All Supported Notes", extensions: ["wpnote", "txt", "md"] },
+        {
+          name: "All Supported Files",
+          extensions: ["wpnote", "txt", "md", "log", "csv", ...CODE_FILE_EXTENSIONS],
+        },
+        { name: "Code Files", extensions: CODE_FILE_EXTENSIONS },
         { name: "WinPad Note", extensions: ["wpnote"] },
-        { name: "Text Documents", extensions: ["txt", "md"] },
+        { name: "Text & Markdown", extensions: ["txt", "md", "log", "csv"] },
+        { name: "All Files", extensions: ["*"] },
       ],
     });
     if (typeof selected === "string") {
@@ -529,29 +541,33 @@ export const useAppStore = create<AppStore>((set, get) => ({
       return;
     }
 
-    const extContent = await api.readExternalFile(filePath);
-    const now = new Date().toISOString();
-    const note: Note = {
-      id: crypto.randomUUID(),
-      title: extContent.title,
-      groupId: null,
-      pinned: false,
-      filePath: extContent.filePath,
-      format: extContent.format,
-      contentJson: extContent.contentJson,
-      plainPreview: extContent.plainPreview,
-      updatedAt: now,
-      createdAt: now,
-    };
-    await api.upsertNote(note);
-    set((s) => ({
-      notes: [note, ...s.notes],
-      openTabIds: [...s.openTabIds, note.id],
-      activeTabId: note.id,
-      dirtyMap: { ...s.dirtyMap, [note.id]: false },
-      savedSnapshots: { ...s.savedSnapshots, [note.id]: note },
-    }));
-    get().persistSession();
+    try {
+      const extContent = await api.readExternalFile(filePath);
+      const now = new Date().toISOString();
+      const note: Note = {
+        id: crypto.randomUUID(),
+        title: extContent.title,
+        groupId: null,
+        pinned: false,
+        filePath: extContent.filePath,
+        format: extContent.format,
+        contentJson: extContent.contentJson,
+        plainPreview: extContent.plainPreview,
+        updatedAt: now,
+        createdAt: now,
+      };
+      await api.upsertNote(note);
+      set((s) => ({
+        notes: [note, ...s.notes],
+        openTabIds: [...s.openTabIds, note.id],
+        activeTabId: note.id,
+        dirtyMap: { ...s.dirtyMap, [note.id]: false },
+        savedSnapshots: { ...s.savedSnapshots, [note.id]: note },
+      }));
+      get().persistSession();
+    } catch (err) {
+      get().showToast(typeof err === "string" ? err : `Cannot open file: ${fileNameFromPath(filePath)}`);
+    }
   },
 
   saveActiveNote: async (saveAs = false) => {
@@ -564,43 +580,75 @@ export const useAppStore = create<AppStore>((set, get) => ({
     let targetPath = note.filePath;
     let targetFormat = note.format;
     let replacedOldTxtPath: string | null = null;
+    let forceSaveAs = saveAs;
 
     // If a .txt file now contains media, seamlessly upgrade & replace it with .wpnote (no duplicate file)
-    if (!saveAs && targetPath && targetFormat === "txt" && hasMedia) {
+    if (!forceSaveAs && targetPath && targetFormat === "txt" && hasMedia) {
       targetPath = targetPath.replace(/\.txt$/i, ".wpnote");
       targetFormat = "wpnote";
       if (oldPath && oldPath.toLowerCase() !== targetPath.toLowerCase()) {
         replacedOldTxtPath = oldPath;
       }
+    } else if (!forceSaveAs && targetPath && targetFormat !== "wpnote" && hasMedia) {
+      forceSaveAs = true;
     }
 
-    if (saveAs || !targetPath) {
-      const defaultExt = "wpnote";
-      const suggestedName =
-        (note.title.replace(/\.(wpnote|txt|md)$/i, "") || "Untitled").replace(
-          /[\\/:*?"<>|]/g,
-          "_"
-        );
+    if (forceSaveAs || !targetPath) {
+      const hasExistingExt = !!note.filePath && !!note.format;
+      const defaultExt = hasMedia
+        ? "wpnote"
+        : hasExistingExt
+        ? note.format
+        : "wpnote";
+      const baseTitle = hasExistingExt
+        ? note.title.replace(/\.[^.]+$/, "")
+        : note.title.replace(/\.(wpnote|txt|md)$/i, "");
+      const suggestedName = (baseTitle || "Untitled").replace(/[\\/:*?"<>|]/g, "_");
+      const defaultSaveName =
+        !hasMedia &&
+        note.filePath &&
+        !note.title.includes(".") &&
+        note.title.toLowerCase() === note.format.toLowerCase()
+          ? suggestedName
+          : `${suggestedName}.${defaultExt}`;
+
+      const codeFilter =
+        !hasMedia && isCodeFormat(note.format)
+          ? [
+              {
+                name: `${note.format.toUpperCase()} File (*.${note.format})`,
+                extensions: [note.format],
+              },
+            ]
+          : [];
+
       const chosen = await saveFileDialog({
-        defaultPath: `${suggestedName}.${defaultExt}`,
+        defaultPath: defaultSaveName,
         filters: hasMedia
           ? [{ name: "WinPad Note (*.wpnote)", extensions: ["wpnote"] }]
           : [
+              ...codeFilter,
               { name: "WinPad Note (*.wpnote)", extensions: ["wpnote"] },
               { name: "Text Document (*.txt)", extensions: ["txt"] },
               { name: "Markdown (*.md)", extensions: ["md"] },
+              { name: "Code Files", extensions: CODE_FILE_EXTENSIONS },
+              { name: "All Files", extensions: ["*"] },
             ],
       });
       if (!chosen) return false;
       targetPath = chosen;
       const ext = getExtension(chosen);
-      targetFormat = ext === "txt" || ext === "md" ? ext : "wpnote";
+      if (hasMedia) {
+        targetFormat = "wpnote";
+      } else if (ext) {
+        targetFormat = ext;
+      } else {
+        targetFormat = detectLanguageFromFileName(chosen) ?? "txt";
+      }
     }
 
-    const payload =
-      targetFormat === "wpnote"
-        ? note.contentJson
-        : docJsonToPlainText(note.contentJson);
+    const plainText = docJsonToPlainText(note.contentJson);
+    const payload = targetFormat === "wpnote" ? note.contentJson : plainText;
 
     await api.writeExternalFile(targetPath, targetFormat, payload);
 
@@ -616,11 +664,23 @@ export const useAppStore = create<AppStore>((set, get) => ({
       note.title === "Untitled" ||
       (oldDiskName !== null && note.title === oldDiskName);
     const newTitle = shouldUseDiskName ? diskFileName : note.title;
+
+    // If an untitled/plain note was saved as a code filee, upgrade its JSON to aA highlighted codeBlock
+    const detectedLang =
+      detectLanguageFromFormat(targetFormat) ?? detectLanguageFromFileName(targetPath);
+    const nextContentJson =
+      targetFormat !== "wpnote" && detectedLang && !isCodeFormat(note.format)
+        ? convertPlainTextToCodeBlockJson(plainText, detectedLang)
+        : note.contentJson;
+
     const updatedNote: Note = {
       ...note,
       title: newTitle,
       filePath: targetPath,
       format: targetFormat,
+      contentJson: nextContentJson,
+      plainPreview:
+        targetFormat === "wpnote" ? note.plainPreview : plainText.slice(0, 160),
       updatedAt: new Date().toISOString(),
     };
     await api.upsertNote(updatedNote);

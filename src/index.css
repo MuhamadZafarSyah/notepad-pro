@@ -68,6 +68,86 @@ body,
   line-height: 1.55;
 }
 
+.winpad-editor > * {
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 160ms ease,
+    margin 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes winpadBlockMorphUpA {
+  0% {
+    transform: scale(0.84) translateY(3px);
+    opacity: 0.65;
+  }
+  60% {
+    transform: scale(1.015) translateY(-0.5px);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes winpadBlockMorphUpB {
+  0% {
+    transform: scale(0.84) translateY(3px);
+    opacity: 0.65;
+  }
+  60% {
+    transform: scale(1.015) translateY(-0.5px);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes winpadBlockMorphDownA {
+  0% {
+    transform: scale(1.12) translateY(-2px);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes winpadBlockMorphDownB {
+  0% {
+    transform: scale(1.12) translateY(-2px);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.winpad-editor .winpad-block-morph-up-a {
+  transform-origin: left center;
+  animation: winpadBlockMorphUpA 250ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.winpad-editor .winpad-block-morph-up-b {
+  transform-origin: left center;
+  animation: winpadBlockMorphUpB 250ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.winpad-editor .winpad-block-morph-down-a {
+  transform-origin: left center;
+  animation: winpadBlockMorphDownA 210ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.winpad-editor .winpad-block-morph-down-b {
+  transform-origin: left center;
+  animation: winpadBlockMorphDownB 210ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 .winpad-editor p {
   margin: 0;
   min-height: 1.55em;
@@ -169,6 +249,308 @@ body,
   font-size: 0.9em;
 }
 
+/* Full-canvas code file mode (e.g., .tsx, .ts, .py, .rs, .json) */
+.winpad-code-file .winpad-editor pre {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  overflow-x: visible;
+  white-space: inherit;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+
+.winpad-code-file .winpad-editor pre code {
+  display: block;
+  font-family: inherit;
+  font-size: 1em;
+  line-height: 1.55;
+  white-space: inherit;
+}
+
+/* Syntax highlighting tokens (highlight.js / lowlight) — Light & Dark */
+.winpad-editor .hljs-comment,
+.winpad-editor .hljs-quote {
+  color: #6e7781;
+  font-style: italic;
+}
+
+.winpad-editor .hljs-keyword,
+.winpad-editor .hljs-selector-tag,
+.winpad-editor .hljs-subst,
+.winpad-editor .hljs-meta-keyword {
+  color: #cf222e;
+}
+
+.winpad-editor .hljs-string,
+.winpad-editor .hljs-regexp,
+.winpad-editor .hljs-addition,
+.winpad-editor .hljs-meta .hljs-string {
+  color: #0a3069;
+}
+
+.winpad-editor .hljs-number,
+.winpad-editor .hljs-literal,
+.winpad-editor .hljs-symbol,
+.winpad-editor .hljs-bullet,
+.winpad-editor .hljs-built_in,
+.winpad-editor .hljs-type,
+.winpad-editor .hljs-class .hljs-title {
+  color: #0550ae;
+}
+
+.winpad-editor .hljs-title,
+.winpad-editor .hljs-section,
+.winpad-editor .hljs-title.function_,
+.winpad-editor .hljs-title.class_ {
+  color: #8250df;
+}
+
+.winpad-editor .hljs-name,
+.winpad-editor .hljs-tag,
+.winpad-editor .hljs-selector-id,
+.winpad-editor .hljs-selector-class {
+  color: #116329;
+}
+
+.winpad-editor .hljs-attr,
+.winpad-editor .hljs-attribute,
+.winpad-editor .hljs-property,
+.winpad-editor .hljs-variable,
+.winpad-editor .hljs-template-variable,
+.winpad-editor .hljs-params {
+  color: #953800;
+}
+
+.winpad-editor .hljs-meta,
+.winpad-editor .hljs-doctag {
+  color: #0550ae;
+}
+
+.winpad-editor .hljs-deletion {
+  color: #82071e;
+  background-color: rgba(255, 129, 130, 0.18);
+}
+
+.winpad-editor .hljs-emphasis {
+  font-style: italic;
+}
+
+.winpad-editor .hljs-strong {
+  font-weight: 600;
+}
+
+.dark .winpad-editor .hljs-comment,
+.dark .winpad-editor .hljs-quote {
+  color: #8b949e;
+}
+
+.dark .winpad-editor .hljs-keyword,
+.dark .winpad-editor .hljs-selector-tag,
+.dark .winpad-editor .hljs-subst,
+.dark .winpad-editor .hljs-meta-keyword {
+  color: #ff7b72;
+}
+
+.dark .winpad-editor .hljs-string,
+.dark .winpad-editor .hljs-regexp,
+.dark .winpad-editor .hljs-addition,
+.dark .winpad-editor .hljs-meta .hljs-string {
+  color: #a5d6ff;
+}
+
+.dark .winpad-editor .hljs-number,
+.dark .winpad-editor .hljs-literal,
+.dark .winpad-editor .hljs-symbol,
+.dark .winpad-editor .hljs-bullet,
+.dark .winpad-editor .hljs-built_in,
+.dark .winpad-editor .hljs-type,
+.dark .winpad-editor .hljs-class .hljs-title {
+  color: #79c0ff;
+}
+
+.dark .winpad-editor .hljs-title,
+.dark .winpad-editor .hljs-section,
+.dark .winpad-editor .hljs-title.function_,
+.dark .winpad-editor .hljs-title.class_ {
+  color: #d2a8ff;
+}
+
+.dark .winpad-editor .hljs-name,
+.dark .winpad-editor .hljs-tag,
+.dark .winpad-editor .hljs-selector-id,
+.dark .winpad-editor .hljs-selector-class {
+  color: #7ee787;
+}
+
+.dark .winpad-editor .hljs-attr,
+.dark .winpad-editor .hljs-attribute,
+.dark .winpad-editor .hljs-property,
+.dark .winpad-editor .hljs-variable,
+.dark .winpad-editor .hljs-template-variable,
+.dark .winpad-editor .hljs-params {
+  color: #ffa657;
+}
+
+.dark .winpad-editor .hljs-meta,
+.dark .winpad-editor .hljs-doctag {
+  color: #79c0ff;
+}
+
+.dark .winpad-editor .hljs-deletion {
+  color: #ffdcd7;
+  background-color: rgba(248, 81, 73, 0.2);
+}
+
+/* Smooth UI motion utilities (Fluent + BlockNote-inspired micro-interactions) */
+@keyframes winpadPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes winpadFindIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes winpadBackdropIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes winpadModalIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes winpadToastIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes winpadTabIn {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes winpadEditorSwitchA {
+  0% {
+    opacity: 0.45;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes winpadEditorSwitchB {
+  0% {
+    opacity: 0.45;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.winpad-animate-pop {
+  transform-origin: top center;
+  animation: winpadPopIn 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.winpad-animate-find {
+  transform-origin: top right;
+  animation: winpadFindIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.winpad-animate-backdrop {
+  animation: winpadBackdropIn 180ms ease-out;
+}
+
+.winpad-animate-modal {
+  animation: winpadModalIn 210ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.winpad-animate-toast {
+  animation: winpadToastIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.winpad-animate-tab {
+  animation: winpadTabIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.winpad-editor-switch-a {
+  animation: winpadEditorSwitchA 170ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.winpad-editor-switch-b {
+  animation: winpadEditorSwitchB 170ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.winpad-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 210ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease;
+  opacity: 1;
+}
+
+.winpad-collapse[data-collapsed="true"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.winpad-collapse > div {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 .winpad-editor ul[data-type="taskList"] {
   list-style: none;
   padding-left: 0.2em;
@@ -193,10 +575,16 @@ body,
   height: 15px;
   accent-color: var(--np-accent);
   cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.winpad-editor ul[data-type="taskList"] li > label input[type="checkbox"]:active {
+  transform: scale(0.86);
 }
 
 .winpad-editor ul[data-type="taskList"] li > div {
   flex: 1 1 auto;
+  transition: opacity 200ms ease, color 200ms ease;
 }
 
 .winpad-editor ul[data-type="taskList"] li[data-checked="true"] > div {

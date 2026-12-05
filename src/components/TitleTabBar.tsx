@@ -80,7 +80,7 @@ export const TitleTabBar: React.FC = () => {
           type="button"
           onClick={toggleSidebar}
           title="Toggle Groups Sidebar (Ctrl+\)"
-          className={`mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors ${
+          className={`mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-all duration-150 active:scale-95 ${
             sidebarOpen ? "bg-black/10 dark:bg-white/15" : "hover:bg-black/5 dark:hover:bg-white/10"
           }`}
           style={{ color: "var(--np-text)" }}
@@ -115,7 +115,7 @@ export const TitleTabBar: React.FC = () => {
                     void closeTab(tabId);
                   }
                 }}
-                className={`group relative flex h-[32px] max-w-[200px] min-w-[76px] shrink cursor-default items-center justify-between gap-1.5 rounded-t-[7px] px-2.5 text-[12.5px] transition-colors ${
+                className={`winpad-animate-tab group relative flex h-[32px] max-w-[200px] min-w-[76px] shrink cursor-default items-center justify-between gap-1.5 rounded-t-[7px] px-2.5 text-[12.5px] transition-all duration-150 ${
                   isActive
                     ? "font-medium shadow-[0_-1px_0_rgba(0,0,0,0.04)]"
                     : "opacity-80 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/5"
@@ -125,6 +125,12 @@ export const TitleTabBar: React.FC = () => {
                   color: "var(--np-text)",
                 }}
               >
+                <span
+                  className={`pointer-events-none absolute right-2.5 bottom-0 left-2.5 h-[2px] rounded-full transition-all duration-200 ${
+                    isActive ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0"
+                  }`}
+                  style={{ backgroundColor: "var(--np-accent)" }}
+                />
                 <span className="truncate">{note.title || "Untitled"}</span>
 
                 <div className="flex shrink-0 items-center gap-1">
@@ -158,7 +164,7 @@ export const TitleTabBar: React.FC = () => {
           type="button"
           onClick={() => void createNewTab()}
           title="Add New Tab (Ctrl+T)"
-          className="mb-1 ml-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+          className="mb-1 ml-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-all duration-150 hover:bg-black/5 active:scale-90 dark:hover:bg-white/10"
           style={{ color: "var(--np-text)" }}
         >
           <Plus className="h-4 w-4" />

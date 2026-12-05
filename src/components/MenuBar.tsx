@@ -7,6 +7,7 @@ import {
   AlignLeft,
   AlignRight,
   ChevronDown,
+  Code2,
   ImagePlus,
   Link2,
   List,
@@ -20,6 +21,12 @@ import {
   Video,
 } from "lucide-react";
 import { useAppStore } from "../stores/useAppStore";
+import {
+  CODE_LANGUAGE_OPTIONS,
+  detectLanguageFromFormat,
+  formatLanguageLabel,
+  isCodeFormat,
+} from "../lib/codeLanguages";
 import type { MediaAlign } from "./editor/mediaExtensions";
 
 interface MenuBarProps {
@@ -45,6 +52,7 @@ type MenuKey =
   | "link"
   | "table"
   | "attach"
+  | "codeLang"
   | null;
 
 interface TextStyleOption {
@@ -78,6 +86,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
   onInsertTimestamp,
 }) => {
   const {
+    notes,
     activeTabId,
     wordWrap,
     statusBarVisible,
@@ -92,6 +101,29 @@ export const MenuBar: React.FC<MenuBarProps> = ({
     toggleSidebar,
     updateSettings,
   } = useAppStore();
+
+  const activeNote = notes.find((n) => n.id === activeTabId);
+  const isCodeFile = !!activeNote && isCodeFormat(activeNote.format);
+  const inCodeBlock = !!editor?.isActive("codeBlock");
+  const currentCodeLanguage =
+    (editor?.getAttributes("codeBlock")?.language as string | undefined) ||
+    (activeNote ? detectLanguageFromFormat(activeNote.format) : null) ||
+    "plaintext";
+
+  const applyCodeLanguage = (language: string) => {
+    if (!editor) return;
+    if (editor.isActive("codeBlock")) {
+      editor.chain().focus().updateAttributes("codeBlock", { language }).run();
+    } else if (isCodeFile && editor.state.doc.firstChild?.type.name === "codeBlock") {
+      const tr = editor.state.tr.setNodeMarkup(0, undefined, {
+        ...editor.state.doc.firstChild.attrs,
+        language,
+      });
+      editor.view.dispatch(tr);
+      editor.commands.focus();
+    }
+    setOpenMenu(null);
+  };
 
   const [openMenu, setOpenMenu] = useState<MenuKey>(null);
   const [compactMode, setCompactMode] = useState(false);
@@ -157,14 +189,14 @@ export const MenuBar: React.FC<MenuBarProps> = ({
   );
 
   const menuBtnClass = (key: MenuKey) =>
-    `rounded px-2 py-1 text-[12.5px] transition-colors ${
+    `rounded px-2 py-1 text-[12.5px] transition-all duration-150 active:scale-95 ${
       openMenu === key
         ? "bg-black/10 dark:bg-white/15"
         : "hover:bg-black/5 dark:hover:bg-white/10"
     }`;
 
   const fmtBtnClass = (active = false) =>
-    `flex h-7 items-center justify-center rounded px-1.5 text-[12.5px] transition-colors ${
+    `flex h-7 items-center justify-center rounded px-1.5 text-[12.5px] transition-all duration-150 active:scale-95 ${
       active
         ? "bg-black/12 font-semibold dark:bg-white/16"
         : "hover:bg-black/6 dark:hover:bg-white/10"
@@ -254,7 +286,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
 
         {openMenu === "styles" && (
           <div
-            className="absolute top-full left-0 z-50 mt-1.5 w-[210px] rounded-xl border p-1.5 shadow-2xl"
+            className="winpad-animate-pop absolute top-full left-0 z-50 mt-1.5 w-[210px] rounded-xl border p-1.5 shadow-2xl"
             style={{
               backgroundColor: "var(--np-surface)",
               borderColor: "var(--np-border)",
@@ -320,7 +352,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
 
         {openMenu === "lists" && (
           <div
-            className="absolute top-full left-0 z-50 mt-1.5 w-44 rounded-lg border p-1 shadow-xl"
+            className="winpad-animate-pop absolute top-full left-0 z-50 mt-1.5 w-44 rounded-lg border p-1 shadow-xl"
             style={{
               backgroundColor: "var(--np-surface)",
               borderColor: "var(--np-border)",
@@ -390,7 +422,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
         {openMenu === "link" && (
           <form
             onSubmit={applyLink}
-            className="absolute top-full left-1/2 z-50 mt-1.5 flex w-68 -translate-x-1/2 items-center gap-1.5 rounded-lg border p-2 shadow-xl"
+            className="winpad-animate-pop absolute top-full left-1/2 z-50 mt-1.5 flex w-68 -translate-x-1/2 items-center gap-1.5 rounded-lg border p-2 shadow-xl"
             style={{
               backgroundColor: "var(--np-surface)",
               borderColor: "var(--np-border)",
@@ -433,7 +465,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
 
         {openMenu === "table" && (
           <div
-            className="absolute top-full left-0 z-50 mt-1.5 w-52 rounded-lg border p-2 shadow-xl"
+            className="winpad-animate-pop absolute top-full left-0 z-50 mt-1.5 w-52 rounded-lg border p-2 shadow-xl"
             style={{
               backgroundColor: "var(--np-surface)",
               borderColor: "var(--np-border)",
@@ -556,6 +588,104 @@ export const MenuBar: React.FC<MenuBarProps> = ({
       >
         <AlignRight className="h-3.5 w-3.5" />
       </button>
+
+      {inCodeBlock && !isCodeFile && (
+        <>
+          <span className="mx-0.5 h-4 w-px bg-current opacity-15" />
+          <div className="relative">
+            <button
+              type="button"
+              title="Code block language"
+              onClick={() => setOpenMenu(openMenu === "codeLang" ? null : "codeLang")}
+              className={`${fmtBtnClass(openMenu === "codeLang")} gap-1 px-2`}
+            >
+              <Code2 className="h-3.5 w-3.5 opacity-80" />
+              <span className="text-[12px] font-medium">
+                {formatLanguageLabel(currentCodeLanguage)}
+              </span>
+              <ChevronDown className="h-3 w-3 opacity-75" />
+            </button>
+
+            {openMenu === "codeLang" && (
+              <div
+                className="winpad-animate-pop absolute top-full right-0 z-50 mt-1.5 max-h-72 w-48 overflow-y-auto rounded-lg border p-1 shadow-xl"
+                style={{
+                  backgroundColor: "var(--np-surface)",
+                  borderColor: "var(--np-border)",
+                }}
+              >
+                {CODE_LANGUAGE_OPTIONS.map((opt) => {
+                  const selected = currentCodeLanguage === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => applyCodeLanguage(opt.value)}
+                      className={`flex w-full items-center justify-between rounded px-2.5 py-1 text-left text-[12px] ${
+                        selected
+                          ? "bg-black/10 font-medium dark:bg-white/15"
+                          : "hover:bg-black/5 dark:hover:bg-white/10"
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      {selected && <span className="text-[11px]">✓</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+
+  const codeFileToolbar = (
+    <div className="flex items-center justify-center gap-1.5">
+      <div className="relative">
+        <button
+          type="button"
+          title="Select syntax highlighting language"
+          onClick={() => setOpenMenu(openMenu === "codeLang" ? null : "codeLang")}
+          className={`${fmtBtnClass(openMenu === "codeLang")} gap-1.5 px-2.5`}
+        >
+          <Code2 className="h-3.5 w-3.5 opacity-80" />
+          <span className="text-[12px] opacity-70">Syntax:</span>
+          <span className="text-[12px] font-medium">
+            {formatLanguageLabel(currentCodeLanguage)}
+          </span>
+          <ChevronDown className="h-3 w-3 opacity-75" />
+        </button>
+
+        {openMenu === "codeLang" && (
+          <div
+            className="winpad-animate-pop absolute top-full left-1/2 z-50 mt-1.5 max-h-72 w-48 -translate-x-1/2 overflow-y-auto rounded-lg border p-1 shadow-xl"
+            style={{
+              backgroundColor: "var(--np-surface)",
+              borderColor: "var(--np-border)",
+            }}
+          >
+            {CODE_LANGUAGE_OPTIONS.map((opt) => {
+              const selected = currentCodeLanguage === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => applyCodeLanguage(opt.value)}
+                  className={`flex w-full items-center justify-between rounded px-2.5 py-1 text-left text-[12px] ${
+                    selected
+                      ? "bg-black/10 font-medium dark:bg-white/15"
+                      : "hover:bg-black/5 dark:hover:bg-white/10"
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  {selected && <span className="text-[11px]">✓</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 
@@ -585,7 +715,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           </button>
           {openMenu === "file" && (
             <div
-              className="absolute top-full left-0 z-50 mt-1 w-56 rounded-lg border p-1 shadow-lg"
+              className="winpad-animate-pop absolute top-full left-0 z-50 mt-1 w-56 rounded-lg border p-1 shadow-lg"
               style={{
                 backgroundColor: "var(--np-surface)",
                 borderColor: "var(--np-border)",
@@ -619,7 +749,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           </button>
           {openMenu === "edit" && (
             <div
-              className="absolute top-full left-0 z-50 mt-1 w-56 rounded-lg border p-1 shadow-lg"
+              className="winpad-animate-pop absolute top-full left-0 z-50 mt-1 w-56 rounded-lg border p-1 shadow-lg"
               style={{
                 backgroundColor: "var(--np-surface)",
                 borderColor: "var(--np-border)",
@@ -650,7 +780,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           </button>
           {openMenu === "insert" && (
             <div
-              className="absolute top-full left-0 z-50 mt-1 w-64 rounded-lg border p-1 shadow-lg"
+              className="winpad-animate-pop absolute top-full left-0 z-50 mt-1 w-64 rounded-lg border p-1 shadow-lg"
               style={{
                 backgroundColor: "var(--np-surface)",
                 borderColor: "var(--np-border)",
@@ -679,7 +809,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           </button>
           {openMenu === "view" && (
             <div
-              className="absolute top-full left-0 z-50 mt-1 w-56 rounded-lg border p-1 shadow-lg"
+              className="winpad-animate-pop absolute top-full left-0 z-50 mt-1 w-56 rounded-lg border p-1 shadow-lg"
               style={{
                 backgroundColor: "var(--np-surface)",
                 borderColor: "var(--np-border)",
@@ -713,7 +843,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
         </div>
 
         {/* Compact Formatting Toggle Button (shown when window is narrow like Windows 11 Notepad) */}
-        {compactMode && (
+        {compactMode && !isCodeFile && (
           <button
             type="button"
             title="Formatting tools"
@@ -732,17 +862,22 @@ export const MenuBar: React.FC<MenuBarProps> = ({
         )}
       </div>
 
-      {/* Center: Inline Formatting Toolbar on wide windows */}
+      {/* Center: Inline Formatting Toolbar (or Code Syntax Selector in code-file mode) */}
       {!compactMode && (
         <div className="flex flex-1 items-center justify-center px-2">
-          {formattingTools}
+          {isCodeFile ? codeFileToolbar : formattingTools}
+        </div>
+      )}
+      {compactMode && isCodeFile && (
+        <div className="flex flex-1 items-center justify-center px-2">
+          {codeFileToolbar}
         </div>
       )}
 
       {/* Compact Floating Formatting Popover on narrow windows */}
-      {compactMode && compactToolbarOpen && (
+      {compactMode && !isCodeFile && compactToolbarOpen && (
         <div
-          className="absolute top-full left-1/2 z-40 mt-1.5 w-max max-w-[calc(100vw-16px)] -translate-x-1/2 rounded-xl border px-2 py-1 shadow-2xl"
+          className="winpad-animate-pop absolute top-full left-1/2 z-40 mt-1.5 w-max max-w-[calc(100vw-16px)] -translate-x-1/2 rounded-xl border px-2 py-1 shadow-2xl"
           style={{
             backgroundColor: "var(--np-surface)",
             borderColor: "var(--np-border)",
@@ -754,7 +889,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({
 
       {/* Right: Single clean Attach Media dropdown + Settings gear */}
       <div className="flex shrink-0 items-center gap-0.5">
-        <div className="relative">
+        {!isCodeFile && (
+          <div className="relative">
           <button
             type="button"
             onClick={() => setOpenMenu(openMenu === "attach" ? null : "attach")}
@@ -771,7 +907,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
 
           {openMenu === "attach" && (
             <div
-              className="absolute top-full right-0 z-50 mt-1 w-48 rounded-lg border p-1 shadow-xl"
+              className="winpad-animate-pop absolute top-full right-0 z-50 mt-1 w-48 rounded-lg border p-1 shadow-xl"
               style={{
                 backgroundColor: "var(--np-surface)",
                 borderColor: "var(--np-border)",
@@ -803,7 +939,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({
               </button>
             </div>
           )}
-        </div>
+          </div>
+        )}
 
         <button
           type="button"

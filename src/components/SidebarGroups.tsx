@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronDown,
   ChevronRight,
   FolderPlus,
   GripVertical,
@@ -45,6 +44,8 @@ export const SidebarGroups: React.FC = () => {
   } = useAppStore();
 
   const [hoverPeek, setHoverPeek] = useState(false);
+  const hoverPeekRef = useRef(hoverPeek);
+  hoverPeekRef.current = hoverPeek;
   const [search, setSearch] = useState("");
   const [newGroupName, setNewGroupName] = useState("");
   const [addingGroup, setAddingGroup] = useState(false);
@@ -62,7 +63,6 @@ export const SidebarGroups: React.FC = () => {
   const [hoverDropId, setHoverDropId] = useState<string | null>(null);
 
   const sidebarRef = useRef<HTMLElement>(null);
-  const closePeekTimerRef = useRef<number | undefined>(undefined);
   const activeDragRef = useRef<{
     payload: DragPayload;
     x: number;
@@ -80,30 +80,59 @@ export const SidebarGroups: React.FC = () => {
 
   useEffect(() => {
     if (sidebarOpen) {
-      window.clearTimeout(closePeekTimerRef.current);
       setHoverPeek(false);
     }
   }, [sidebarOpen]);
 
   const scheduleClosePeek = () => {
-    if (sidebarOpen) return;
-    window.clearTimeout(closePeekTimerRef.current);
-    closePeekTimerRef.current = window.setTimeout(() => {
-      if (activeDragRef.current) return;
-      if (
-        sidebarRef.current &&
-        document.activeElement &&
-        sidebarRef.current.contains(document.activeElement)
-      ) {
-        return;
-      }
-      setHoverPeek(false);
-    }, 180);
+    if (sidebarOpen || activeDragRef.current) return;
+    if (
+      sidebarRef.current &&
+      document.activeElement &&
+      document.activeElement.tagName === "INPUT" &&
+      sidebarRef.current.contains(document.activeElement)
+    ) {
+      return;
+    }
+    setHoverPeek(false);
   };
 
-  const cancelClosePeek = () => {
-    window.clearTimeout(closePeekTimerRef.current);
-  };
+  // Reliable left-edge hover detection all the way to x = 0, with instant close outside sidebar
+  useEffect(() => {
+    if (sidebarOpen) return;
+
+    const onWindowMouseMove = (e: MouseEvent) => {
+      const container = sidebarRef.current?.parentElement;
+      if (!container) return;
+      const rect = container.getBoundingClientRect();
+      const inVerticalBounds = e.clientY >= rect.top && e.clientY <= rect.bottom;
+
+      if (inVerticalBounds && e.clientX <= rect.left + 14) {
+        setHoverPeek(true);
+      } else if (hoverPeekRef.current && sidebarRef.current) {
+        const asideRect = sidebarRef.current.getBoundingClientRect();
+        const outsideSidebar =
+          e.clientX > asideRect.right ||
+          e.clientX < asideRect.left ||
+          e.clientY < asideRect.top ||
+          e.clientY > asideRect.bottom;
+        if (outsideSidebar) {
+          scheduleClosePeek();
+        }
+      }
+    };
+
+    const onDocMouseLeave = () => {
+      scheduleClosePeek();
+    };
+
+    window.addEventListener("mousemove", onWindowMouseMove);
+    document.addEventListener("mouseleave", onDocMouseLeave);
+    return () => {
+      window.removeEventListener("mousemove", onWindowMouseMove);
+      document.removeEventListener("mouseleave", onDocMouseLeave);
+    };
+  }, [sidebarOpen]);
 
   const filteredNotes = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -244,20 +273,20 @@ export const SidebarGroups: React.FC = () => {
           if (suppressNextClickRef.current) return;
           openNoteInTab(note.id);
         }}
-        className={`group relative flex cursor-pointer items-center justify-between gap-1.5 rounded-md px-2.5 py-1.5 text-[12.5px] transition-colors ${
+        className={`group relative flex cursor-pointer items-center justify-between gap-1.5 rounded-md px-2.5 py-1.5 text-[12.5px] transition-all duration-150 ${
           isBeingDragged ? "opacity-40" : ""
         } ${
           isActive
             ? "bg-black/7 font-medium dark:bg-white/10"
-            : "opacity-80 hover:bg-black/4 hover:opacity-100 dark:hover:bg-white/6"
+            : "opacity-80 hover:translate-x-[1.5px] hover:bg-black/4 hover:opacity-100 dark:hover:bg-white/6"
         }`}
       >
-        {isActive && (
-          <span
-            className="absolute top-1.5 bottom-1.5 left-0.5 w-[2.5px] rounded-full"
-            style={{ backgroundColor: "var(--np-accent)" }}
-          />
-        )}
+        <span
+          className={`absolute top-1.5 bottom-1.5 left-0.5 w-[2.5px] rounded-full transition-all duration-200 ${
+            isActive && isVisible ? "scale-y-100 opacity-100" : "scale-y-0 opacity-0"
+          }`}
+          style={{ backgroundColor: "var(--np-accent)" }}
+        />
 
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
           {hasMedia && <Film className="h-3 w-3 shrink-0 opacity-50" />}
@@ -346,33 +375,45 @@ export const SidebarGroups: React.FC = () => {
 
   return (
     <>
-      {/* Invisible left-edge hover trigger when sidebar is collapsed */}
+      {/* Animated layout spacer when sidebar is pinned open */}
+      <div
+        className={`no-print shrink-0 transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          sidebarOpen ? "w-[220px] sm:w-[235px]" : "w-0"
+        }`}
+      />
+
+      {/* Full-height left-edge hover trigger right at x = 0 when sidebar is collapsed */}
       {!sidebarOpen && (
         <div
           onMouseEnter={() => {
-            cancelClosePeek();
             setHoverPeek(true);
           }}
-          className="no-print absolute top-0 bottom-0 left-0 z-30 w-[10px]"
+          onMouseMove={() => {
+            if (!hoverPeek) {
+              setHoverPeek(true);
+            }
+          }}
+          className={`no-print absolute top-0 bottom-0 left-0 z-30 w-[16px] ${
+            hoverPeek ? "pointer-events-none" : "pointer-events-auto"
+          }`}
         />
       )}
 
-      {isVisible && (
-        <aside
-          ref={sidebarRef}
-          onMouseEnter={cancelClosePeek}
-          onMouseLeave={scheduleClosePeek}
-          className={`no-print flex h-full w-[220px] shrink-0 flex-col border-r select-none sm:w-[235px] ${
-            isFloatingPeek
-              ? "absolute top-0 bottom-0 left-0 z-40 shadow-2xl"
-              : "relative"
-          }`}
-          style={{
-            backgroundColor: "var(--np-chrome)",
-            borderColor: "var(--np-border)",
-            color: "var(--np-text)",
-          }}
-        >
+      <aside
+        ref={sidebarRef}
+        aria-hidden={!isVisible}
+        onMouseLeave={scheduleClosePeek}
+        className={`no-print absolute top-0 bottom-0 left-0 z-40 flex h-full w-[220px] shrink-0 flex-col overflow-hidden border-r select-none transition-[opacity,transform,visibility,box-shadow] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] sm:w-[235px] ${
+          isVisible
+            ? "visible pointer-events-auto translate-x-0 opacity-100"
+            : "invisible pointer-events-none -translate-x-2.5 opacity-0"
+        } ${isFloatingPeek ? "shadow-2xl" : ""}`}
+        style={{
+          backgroundColor: "var(--np-chrome)",
+          borderColor: "var(--np-border)",
+          color: "var(--np-text)",
+        }}
+      >
           {/* Minimal header */}
           <div className="flex items-center justify-between px-3 pt-2.5 pb-1.5">
             <span className="text-[12px] font-medium opacity-70">Notes</span>
@@ -414,7 +455,7 @@ export const SidebarGroups: React.FC = () => {
 
           {/* Inline Add Group Input */}
           {addingGroup && (
-            <form onSubmit={handleCreateGroup} className="px-2.5 pb-2">
+            <form onSubmit={handleCreateGroup} className="winpad-animate-pop px-2.5 pb-2">
               <input
                 autoFocus
                 type="text"
@@ -479,13 +520,13 @@ export const SidebarGroups: React.FC = () => {
                         onClick={() =>
                           setCollapsedGroups((c) => ({ ...c, [group.id]: !c[group.id] }))
                         }
-                        className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[11.5px] font-medium opacity-65 hover:opacity-100"
+                        className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[11.5px] font-medium opacity-65 transition-opacity hover:opacity-100"
                       >
-                        {isCollapsed ? (
-                          <ChevronRight className="h-3 w-3 shrink-0" />
-                        ) : (
-                          <ChevronDown className="h-3 w-3 shrink-0" />
-                        )}
+                        <ChevronRight
+                          className={`h-3 w-3 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                            isCollapsed ? "rotate-0" : "rotate-90"
+                          }`}
+                        />
                         {isEditingThis ? (
                           <input
                             autoFocus
@@ -546,11 +587,13 @@ export const SidebarGroups: React.FC = () => {
                     </div>
                   </div>
 
-                  {!isCollapsed && (
-                    <div className="mt-0.5 space-y-0.5 pl-3">
-                      {groupNotes.map(renderNoteRow)}
+                  <div className="winpad-collapse" data-collapsed={isCollapsed}>
+                    <div>
+                      <div className="space-y-0.5 pt-0.5 pl-3">
+                        {groupNotes.map(renderNoteRow)}
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </div>
               );
             })}
@@ -587,7 +630,6 @@ export const SidebarGroups: React.FC = () => {
             </div>
           )}
         </aside>
-      )}
     </>
   );
 };

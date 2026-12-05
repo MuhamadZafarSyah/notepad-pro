@@ -10,6 +10,7 @@ import { LightboxModal } from "./components/LightboxModal";
 import { UnsavedChangesModal } from "./components/UnsavedChangesModal";
 import { NoteEditor, type NoteEditorHandle } from "./components/editor/NoteEditor";
 import { checkForAppUpdate } from "./lib/updater";
+import { api } from "./lib/tauriApi";
 import { useAppStore } from "./stores/useAppStore";
 
 export const App: React.FC = () => {
@@ -39,7 +40,7 @@ export const App: React.FC = () => {
     const state = useAppStore.getState();
     const note = state.notes.find((n) => n.id === state.activeTabId);
     const prevTitle = document.title;
-    document.title = note?.title?.replace(/\.(wpnote|txt|md)$/i, "") || "Untitled";
+    document.title = note?.title?.replace(/\.wpnote$/i, "") || "Untitled";
     requestAnimationFrame(() => {
       window.print();
       window.setTimeout(() => {
@@ -49,7 +50,16 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    void initWorkspace();
+    void initWorkspace().then(async () => {
+      try {
+        const startupFiles = await api.getStartupFiles();
+        for (const p of startupFiles) {
+          await useAppStore.getState().openExternalFilePath(p);
+        }
+      } catch {
+        // ignore in browser preview
+      }
+    });
   }, [initWorkspace]);
 
   // Auto-save dirty notes on app window close when autoSaveOnSwitch is enabled
@@ -150,6 +160,7 @@ export const App: React.FC = () => {
         if (activeTabId) void closeTab(activeTabId);
       } else if (ctrl && (e.key === "\\" || e.code === "Backslash")) {
         e.preventDefault();
+        if (e.repeat) return;
         toggleSidebar();
       } else if (ctrl && keyLower === "f") {
         e.preventDefault();
@@ -232,7 +243,7 @@ export const App: React.FC = () => {
 
       {toastMessage && (
         <div
-          className="no-print fixed right-4 bottom-9 z-50 rounded-md border px-3 py-1.5 text-[12px] shadow-lg"
+          className="winpad-animate-toast no-print fixed right-4 bottom-9 z-50 rounded-md border px-3 py-1.5 text-[12px] shadow-lg"
           style={{
             backgroundColor: "var(--np-surface)",
             borderColor: "var(--np-border)",

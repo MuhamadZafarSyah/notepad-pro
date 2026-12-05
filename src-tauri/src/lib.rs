@@ -50,6 +50,7 @@ pub fn run() {
             fs_ops::write_external_file,
             fs_ops::allow_asset_path,
             fs_ops::delete_external_file,
+            fs_ops::get_startup_files,
         ])
         .run(tauri::generate_context!())
         .expect("error while running WinPad");

@@ -11,11 +11,11 @@ export const UnsavedChangesModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[1px]"
+      className="winpad-animate-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[1px]"
       onClick={() => void resolveCloseTab("cancel")}
     >
       <div
-        className="w-[410px] rounded-xl border p-5 shadow-2xl select-none"
+        className="winpad-animate-modal w-[410px] rounded-xl border p-5 shadow-2xl select-none"
         style={{
           backgroundColor: "var(--np-surface)",
           borderColor: "var(--np-border)",

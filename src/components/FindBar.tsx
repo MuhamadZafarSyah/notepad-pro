@@ -9,7 +9,7 @@ interface FindBarProps {
 }
 
 export const FindBar: React.FC<FindBarProps> = ({ editor }) => {
-  const { findOpen, findReplaceMode, setFindOpen } = useAppStore();
+  const { findOpen, findReplaceMode, activeTabId, setFindOpen } = useAppStore();
   const [query, setQuery] = useState("");
   const [replaceText, setReplaceText] = useState("");
   const [matchStatus, setMatchStatus] = useState("");
@@ -67,7 +67,7 @@ export const FindBar: React.FC<FindBarProps> = ({ editor }) => {
     applyHighlightMeta(query, clamped);
     setMatchStatus(`${clamped + 1} of ${matches.length}`);
     scrollActiveMatchIntoView();
-  }, [query, findOpen, editor, applyHighlightMeta, scrollActiveMatchIntoView]);
+  }, [query, findOpen, editor, activeTabId, applyHighlightMeta, scrollActiveMatchIntoView]);
 
   if (!findOpen) return null;
 
@@ -142,7 +142,7 @@ export const FindBar: React.FC<FindBarProps> = ({ editor }) => {
 
   return (
     <div
-      className="no-print fixed top-[80px] right-6 z-40 w-[330px] rounded-lg border p-2.5 shadow-xl"
+      className="winpad-animate-find no-print fixed top-[80px] right-6 z-40 w-[330px] rounded-lg border p-2.5 shadow-xl"
       style={{
         backgroundColor: "var(--np-surface)",
         borderColor: "var(--np-border)",

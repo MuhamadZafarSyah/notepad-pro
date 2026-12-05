@@ -1,4 +1,5 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import { CODE_FILE_EXTENSIONS, detectLanguageFromFileName } from "./codeLanguages";
 import type {
   ExternalFileContent,
   Group,
@@ -37,6 +38,7 @@ export const api = {
     invoke<void>("write_external_file", { path, format, content }),
   allowAssetPath: (path: string) => invoke<boolean>("allow_asset_path", { path }),
   deleteExternalFile: (path: string) => invoke<void>("delete_external_file", { path }),
+  getStartupFiles: () => invoke<string[]>("get_startup_files"),
 };
 
 export function toAssetUrl(localPath: string): string {
@@ -46,7 +48,7 @@ export function toAssetUrl(localPath: string): string {
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif"]);
 const VIDEO_EXTS = new Set(["mp4", "webm", "mov", "m4v", "ogg"]);
 const AUDIO_EXTS = new Set(["mp3", "wav", "m4a", "aac", "flac", "opus", "weba", "oga"]);
-const NOTE_EXTS = new Set(["txt", "md", "wpnote"]);
+const NOTE_EXTS = new Set(["txt", "md", "wpnote", "log", "csv", ...CODE_FILE_EXTENSIONS]);
 
 export function getExtension(filePath: string): string {
   const idx = filePath.lastIndexOf(".");
@@ -66,7 +68,7 @@ export function isAudioPath(filePath: string): boolean {
 }
 
 export function isNoteFilePath(filePath: string): boolean {
-  return NOTE_EXTS.has(getExtension(filePath));
+  return NOTE_EXTS.has(getExtension(filePath)) || detectLanguageFromFileName(filePath) !== null;
 }
 
 export function fileNameFromPath(filePath: string): string {
