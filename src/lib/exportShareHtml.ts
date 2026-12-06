@@ -173,21 +173,57 @@ async function renderNodeHtml(
       const rowspan = Number(node.attrs?.rowspan ?? 1) > 1 ? ` rowspan="${Number(node.attrs?.rowspan)}"` : "";
       return `<td${colspan}${rowspan}>${childrenHtml}</td>`;
     }
+    case "columnList":
+      return `<div class="np-columns">${childrenHtml}</div>`;
+    case "column": {
+      const colFlex = Number(node.attrs?.colFlex ?? 1) || 1;
+      return `<div class="np-column" style="flex:${colFlex} 1 220px;min-width:0;">${childrenHtml}</div>`;
+    }
+    case "mediaRow": {
+      const rowAlign = typeof node.attrs?.align === "string" ? node.attrs.align : "left";
+      const justify =
+        rowAlign === "center" ? "center" : rowAlign === "right" ? "flex-end" : "flex-start";
+      return `<div class="media-row-grid" style="justify-content:${justify}">${childrenHtml}</div>`;
+    }
     case "localImage": {
       const srcPath = typeof node.attrs?.sourcePath === "string" ? node.attrs.sourcePath : "";
       const name = typeof node.attrs?.name === "string" ? node.attrs.name : "Image";
       const width = Number(node.attrs?.width ?? 0);
+      const rowFlex = Number(node.attrs?.rowFlex ?? 0);
+      const layout = typeof node.attrs?.layout === "string" ? node.attrs.layout : "block";
+      const floatX = Number(node.attrs?.floatX ?? 0);
+      const floatY = Number(node.attrs?.floatY ?? 0);
       const mediaAlign = typeof node.attrs?.align === "string" ? node.attrs.align : "left";
       const dataUrl = srcPath ? imageDataMap.get(srcPath) : undefined;
       const justify =
         mediaAlign === "center" ? "center" : mediaAlign === "right" ? "flex-end" : "flex-start";
+      const flexStyle = rowFlex > 0 ? `flex:${rowFlex} 1 200px;` : "";
       if (dataUrl) {
         const widthStyle = width > 0 ? `width:${Math.round(width)}px;max-width:100%;` : "max-width:100%;";
-        return `<div class="media-row" style="justify-content:${justify}"><img src="${dataUrl}" alt="${escapeHtml(
+        if (layout === "wrapLeft" || layout === "wrapRight") {
+          const side = layout === "wrapLeft" ? "left" : "right";
+          const margin = layout === "wrapLeft" ? "4px 16px 10px 0" : "4px 0 10px 16px";
+          const wrapWidth = width > 0 ? `${Math.round(width)}px` : "320px";
+          return `<div class="media-wrap" style="float:${side};margin:${margin};width:${wrapWidth};max-width:65%;"><img src="${dataUrl}" alt="${escapeHtml(
+            name
+          )}" style="width:100%;border-radius:10px;height:auto;" /></div>`;
+        }
+        if (layout === "float") {
+          const floatWidth = width > 0 ? `${Math.round(width)}px` : "320px";
+          const behindText = !!node.attrs?.behindText;
+          const zIdx = behindText ? 0 : 10;
+          const opacity = behindText ? "opacity:0.75;" : "";
+          return `<div style="position:relative;height:0;overflow:visible;z-index:${zIdx};${opacity}"><img src="${dataUrl}" alt="${escapeHtml(
+            name
+          )}" style="position:relative;left:${Math.round(floatX)}px;top:${Math.round(
+            floatY
+          )}px;width:${floatWidth};max-width:100%;border-radius:10px;height:auto;box-shadow:0 8px 24px rgba(0,0,0,0.22);" /></div>`;
+        }
+        return `<div class="media-row" style="justify-content:${justify};${flexStyle}"><img src="${dataUrl}" alt="${escapeHtml(
           name
         )}" style="${widthStyle}" /></div>`;
       }
-      return `<div class="media-missing">Image not embedded: ${escapeHtml(name)}</div>`;
+      return `<div class="media-missing" style="${flexStyle}">Image not embedded: ${escapeHtml(name)}</div>`;
     }
     case "localVideo":
     case "localAudio": {
@@ -334,6 +370,12 @@ export async function buildStandaloneShareHtml(note: Note): Promise<{
       border-radius: 12px;
       line-height: 1.6;
       font-size: 14.5px;
+      position: relative;
+    }
+    main::after {
+      content: "";
+      display: table;
+      clear: both;
     }
     main.code-mode {
       font-family: "Consolas", "Cascadia Mono", ui-monospace, monospace;
@@ -363,6 +405,12 @@ export async function buildStandaloneShareHtml(note: Note): Promise<{
     table { border-collapse: collapse; min-width: 240px; width: 100%; }
     th, td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
     th { background: var(--surface-alt); font-weight: 600; }
+    .np-columns { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; margin: 12px 0; }
+    .np-column > :first-child { margin-top: 0; }
+    .np-column > :last-child { margin-bottom: 0; }
+    .media-row-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; break-inside: avoid; }
+    .media-row-grid > .media-row, .media-row-grid > .media-missing { flex: 1 1 220px; min-width: 0; margin: 0; }
+    .media-row-grid > .media-row img { width: 100% !important; border-radius: 10px; }
     .media-row { display: flex; margin: 12px 0; }
     .media-row img { border-radius: 8px; height: auto; }
     .media-missing { margin: 8px 0; padding: 8px 12px; border: 1px dashed var(--border); border-radius: 6px; color: var(--muted); font-size: 12.5px; }

@@ -134,9 +134,19 @@ export function stripLocalMediaForUrl(node: ShareDocNode): {
     }
 
     if (!n.content) return n;
+    const nextChildren: ShareDocNode[] = [];
+    for (const child of n.content) {
+      if (child.type === "mediaRow") {
+        for (const item of child.content ?? []) {
+          nextChildren.push(transform(item));
+        }
+      } else {
+        nextChildren.push(transform(child));
+      }
+    }
     return {
       ...n,
-      content: n.content.map(transform),
+      content: nextChildren,
     };
   };
 
@@ -273,6 +283,9 @@ export function extractPlainTextFromDoc(node: ShareDocNode): string {
     if (n.type === "localImage") return `[Image: ${String(n.attrs?.name ?? "image")}]`;
     if (n.type === "localVideo") return `[Video: ${String(n.attrs?.name ?? "video")}]`;
     if (n.type === "localAudio") return `[Audio: ${String(n.attrs?.name ?? "audio")}]`;
+    if (n.type === "mediaRow") {
+      return (n.content ?? []).map(walkInline).join(" ");
+    }
     return (n.content ?? []).map(walkInline).join("");
   };
   for (const child of node.content ?? []) {

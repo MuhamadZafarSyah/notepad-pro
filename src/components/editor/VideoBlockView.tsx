@@ -1,9 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
-import { AlertTriangle, FolderOpen, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, RefreshCw, Trash2 } from "lucide-react";
 import { api, fileNameFromPath, toAssetUrl } from "../../lib/tauriApi";
-import type { MediaAlign } from "./mediaExtensions";
+import type { MediaAlign, MediaLayoutMode } from "./mediaExtensions";
+import { getMediaContext } from "./mediaLayoutUtils";
+import {
+  MediaDragBadge,
+  MediaDropOverlay,
+  MediaHoverToolbar,
+  useCoalescedMediaResize,
+  useMediaDropIndicator,
+  useMediaNodeLayoutSync,
+} from "./MediaCardControls";
 
 const ALIGN_FLEX: Record<MediaAlign, string> = {
   left: "justify-start",
@@ -11,21 +20,55 @@ const ALIGN_FLEX: Record<MediaAlign, string> = {
   right: "justify-end",
 };
 
-type ResizeEdge = "left" | "right" | "top" | "bottom";
-
 export const VideoBlockView: React.FC<NodeViewProps> = ({
   node,
   updateAttributes,
   deleteNode,
   editor,
   getPos,
+  selected,
 }) => {
   const sourcePath = (node.attrs.sourcePath as string) || "";
   const width = (node.attrs.width as number | null) ?? 560;
+  const rowFlex = (node.attrs.rowFlex as number | null) ?? null;
+  const name = (node.attrs.name as string) || fileNameFromPath(sourcePath);
   const align = ((node.attrs.align as MediaAlign) || "left") as MediaAlign;
+  const layout = ((node.attrs.layout as MediaLayoutMode) || "block") as MediaLayoutMode;
+  const floatX = Number(node.attrs.floatX ?? 0);
+  const floatY = Number(node.attrs.floatY ?? 0);
+  const behindText = !!node.attrs.behindText;
 
   const [missing, setMissing] = useState(false);
+  const [floatPreview, setFloatPreview] = useState<{ x: number; y: number } | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+
+  const pos = typeof getPos === "function" ? getPos() : undefined;
+  const inRow = typeof pos === "number" ? getMediaContext(editor, pos).inRow : false;
+
+  const { effectiveWidth, effectiveRowFlex, startResize } = useCoalescedMediaResize({
+    boxRef,
+    inRow,
+    width,
+    defaultWidth: 560,
+    defaultAspect: 16 / 9,
+    minWidth: 180,
+    maxWidth: 1100,
+    rowFlex,
+    updateAttributes,
+  });
+
+  useMediaNodeLayoutSync(boxRef, {
+    inRow,
+    rowFlex: effectiveRowFlex,
+    layout,
+    width: effectiveWidth,
+    behindText,
+  });
+  const { dropSide, isDraggingSelf } = useMediaDropIndicator(pos);
+  const isWrap = !inRow && (layout === "wrapLeft" || layout === "wrapRight");
+  const isFreeFloat = !inRow && layout === "float";
+  const activeFloatX = floatPreview ? floatPreview.x : floatX;
+  const activeFloatY = floatPreview ? floatPreview.y : floatY;
 
   useEffect(() => {
     let active = true;
@@ -70,38 +113,6 @@ export const VideoBlockView: React.FC<NodeViewProps> = ({
     }
   };
 
-  const startResize = (edge: ResizeEdge, e: React.MouseEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const rect = boxRef.current?.getBoundingClientRect();
-    const startX = e.clientX;
-    const startY = e.clientY;
-    const startW = rect?.width || width;
-    const startH = rect?.height || Math.round(startW * 0.5625);
-    const aspect = startH > 0 ? startW / startH : 1.77;
-
-    const onMove = (moveEvt: MouseEvent) => {
-      const dx = moveEvt.clientX - startX;
-      const dy = moveEvt.clientY - startY;
-      let delta = 0;
-      if (edge === "right") delta = dx;
-      else if (edge === "left") delta = -dx;
-      else if (edge === "bottom") delta = dy * aspect;
-      else if (edge === "top") delta = -dy * aspect;
-
-      const nextW = Math.max(180, Math.min(1100, Math.round(startW + delta)));
-      updateAttributes({ width: nextW });
-    };
-
-    const onUp = () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-  };
-
   if (missing) {
     return (
       <NodeViewWrapper className={`my-2 flex w-full select-none ${ALIGN_FLEX[align]}`}>
@@ -137,46 +148,71 @@ export const VideoBlockView: React.FC<NodeViewProps> = ({
   }
 
   return (
-    <NodeViewWrapper className={`my-2 flex w-full select-none ${ALIGN_FLEX[align]}`}>
+    <NodeViewWrapper
+      className={
+        inRow || isWrap || isFreeFloat
+          ? `flex w-full select-none ${isDraggingSelf ? "opacity-45" : ""}`
+          : `my-2 flex w-full select-none ${ALIGN_FLEX[align]} ${isDraggingSelf ? "opacity-45" : ""}`
+      }
+    >
       <div
         ref={boxRef}
+        data-media-pos={typeof pos === "number" ? pos : undefined}
         onClick={selectThisNode}
-        className="group relative max-w-full overflow-hidden rounded-lg"
-        style={{ width: `${width}px` }}
+        className={`group relative max-w-full overflow-hidden rounded-xl border ${
+          inRow || isWrap ? "w-full" : ""
+        } ${isFreeFloat ? "max-w-[calc(100vw-48px)] shadow-xl" : ""} ${
+          selected ? "ring-2 ring-[#0067c0] dark:ring-[#4cc2ff]" : ""
+        }`}
+        style={{
+          width:
+            inRow || isWrap
+              ? "100%"
+              : isFreeFloat
+              ? `${effectiveWidth || 340}px`
+              : `${effectiveWidth || 560}px`,
+          position: isFreeFloat ? "relative" : undefined,
+          left: isFreeFloat ? `${activeFloatX}px` : undefined,
+          top: isFreeFloat ? `${activeFloatY}px` : undefined,
+          borderColor: "var(--np-border)",
+        }}
       >
         <video
           src={toAssetUrl(sourcePath)}
           controls
           preload="metadata"
           onError={() => setMissing(true)}
-          className="block max-h-[440px] w-full rounded-lg bg-black"
+          className={`block w-full rounded-xl bg-black ${
+            inRow ? "max-h-[400px]" : "max-h-[440px]"
+          }`}
         />
 
-        {/* Minimal icon-only hover controls */}
-        <div className="no-print absolute top-2 right-2 hidden items-center gap-0.5 rounded-md bg-black/65 p-1 text-white backdrop-blur-sm group-hover:flex">
-          <button
-            type="button"
-            title="Reveal in Explorer"
-            onClick={(e) => {
-              e.stopPropagation();
-              void api.revealInExplorer(sourcePath);
-            }}
-            className="rounded p-1 hover:bg-white/20"
-          >
-            <FolderOpen className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Remove video"
-            onClick={(e) => {
-              e.stopPropagation();
-              deleteNode();
-            }}
-            className="rounded p-1 text-red-300 hover:bg-red-500/30"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        <MediaDropOverlay side={dropSide} />
+        <MediaDragBadge
+          editor={editor}
+          pos={pos}
+          label={name}
+          caption={name}
+          cardRef={boxRef}
+          layout={layout}
+          floatX={floatX}
+          floatY={floatY}
+          onFloatPreview={(x, y) => setFloatPreview({ x, y })}
+          onFloatCommit={(x, y) => {
+            setFloatPreview(null);
+            updateAttributes({ floatX: x, floatY: y });
+          }}
+        />
+        <MediaHoverToolbar
+          editor={editor}
+          pos={pos}
+          sourcePath={sourcePath}
+          label="video"
+          layout={inRow ? "block" : layout}
+          behindText={behindText}
+          renderedWidth={boxRef.current?.getBoundingClientRect().width}
+          onDelete={deleteNode}
+        />
 
         {/* 4-side resize handles (top, bottom, left, right) */}
         <div

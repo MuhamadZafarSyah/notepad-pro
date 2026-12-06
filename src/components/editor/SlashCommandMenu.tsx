@@ -3,6 +3,7 @@ import type { Editor } from "@tiptap/react";
 import {
   CheckSquare,
   Code2,
+  Columns2,
   Heading1,
   Heading2,
   Heading3,
@@ -15,6 +16,7 @@ import {
   Type,
   Video,
 } from "lucide-react";
+import { insertTwoColumns } from "./mediaLayoutUtils";
 
 export interface SlashCommandItem {
   id: string;
@@ -143,6 +145,15 @@ export function buildSlashCommands(handlers: {
           .deleteRange(range)
           .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
           .run(),
+    },
+    {
+      id: "columns2",
+      section: "Basic blocks",
+      title: "2 Columns",
+      description: "Side-by-side text and media layout",
+      keywords: ["columns", "2col", "kolom", "split", "side"],
+      icon: <Columns2 className="h-4 w-4" />,
+      run: (ed, range) => insertTwoColumns(ed, range),
     },
     {
       id: "image",

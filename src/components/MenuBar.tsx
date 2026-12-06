@@ -6,8 +6,11 @@ import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  ArrowLeft,
+  ArrowRight,
   ChevronDown,
   Code2,
+  Columns2,
   ImagePlus,
   Link2,
   List,
@@ -16,7 +19,9 @@ import {
   Music,
   Paintbrush,
   Paperclip,
+  Plus,
   RemoveFormatting,
+  Rows2,
   Settings,
   Share2,
   Table as TableIcon,
@@ -29,7 +34,18 @@ import {
   formatLanguageLabel,
   isCodeFormat,
 } from "../lib/codeLanguages";
-import type { MediaAlign } from "./editor/mediaExtensions";
+import type { MediaAlign, MediaLayoutMode } from "./editor/mediaExtensions";
+import {
+  detachMediaFromRow,
+  getMediaContext,
+  MEDIA_LAYOUT_OPTIONS,
+  moveMediaInRow,
+  pairWithAdjacentMedia,
+  pickAndInsertMediaBeside,
+  resetMediaFloatPosition,
+  setMediaBehindText,
+  setMediaLayoutMode,
+} from "./editor/mediaLayoutUtils";
 
 interface MenuBarProps {
   editor: Editor | null;
@@ -216,6 +232,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({
       ? editor.state.selection.node
       : null;
 
+  const selectedMediaPos =
+    selectedMediaNode && editor ? editor.state.selection.from : null;
+  const selectedMediaCtx =
+    editor && selectedMediaPos !== null
+      ? getMediaContext(editor, selectedMediaPos)
+      : null;
+
   const currentAlign: MediaAlign = selectedMediaNode
     ? ((selectedMediaNode.attrs.align as MediaAlign) || "left")
     : editor?.isActive({ textAlign: "center" })
@@ -226,7 +249,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({
 
   const applyAlignment = (align: MediaAlign) => {
     if (!editor) return;
-    if (selectedMediaNode) {
+    if (selectedMediaNode && selectedMediaCtx?.inRow && selectedMediaCtx.rowPos !== null) {
+      const tr = editor.state.tr.setNodeMarkup(selectedMediaCtx.rowPos, undefined, {
+        ...editor.state.doc.nodeAt(selectedMediaCtx.rowPos)?.attrs,
+        align,
+      });
+      editor.view.dispatch(tr);
+    } else if (selectedMediaNode) {
       editor
         .chain()
         .focus()
@@ -593,6 +622,120 @@ export const MenuBar: React.FC<MenuBarProps> = ({
       >
         <AlignRight className="h-3.5 w-3.5" />
       </button>
+
+      {selectedMediaNode && editor && selectedMediaPos !== null && (
+        <>
+          <span className="mx-0.5 h-4 w-px bg-current opacity-15" />
+          {selectedMediaCtx?.inRow && selectedMediaCtx.indexInRow > 0 && (
+            <button
+              type="button"
+              title="Move media left"
+              onClick={() => moveMediaInRow(editor, selectedMediaPos, "left")}
+              className={`${fmtBtnClass(false)} w-6.5`}
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {selectedMediaCtx?.inRow &&
+            selectedMediaCtx.indexInRow < selectedMediaCtx.rowCount - 1 && (
+              <button
+                type="button"
+                title="Move media right"
+                onClick={() => moveMediaInRow(editor, selectedMediaPos, "right")}
+                className={`${fmtBtnClass(false)} w-6.5`}
+              >
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
+          {selectedMediaCtx?.inRow && (
+            <button
+              type="button"
+              title="Stack on separate line"
+              onClick={() => detachMediaFromRow(editor, selectedMediaPos)}
+              className={`${fmtBtnClass(false)} w-6.5`}
+            >
+              <Rows2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {!selectedMediaCtx?.inRow &&
+            (selectedMediaCtx?.prevAdjacentMediaPos !== null ||
+              selectedMediaCtx?.nextAdjacentMediaPos !== null) && (
+              <button
+                type="button"
+                title="Place side-by-side"
+                onClick={() =>
+                  pairWithAdjacentMedia(
+                    editor,
+                    selectedMediaPos,
+                    selectedMediaCtx?.prevAdjacentMediaPos !== null ? "prev" : "next"
+                  )
+                }
+                className={`${fmtBtnClass(false)} w-6.5`}
+              >
+                <Columns2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+          <button
+            type="button"
+            title="Add media beside..."
+            onClick={() => void pickAndInsertMediaBeside(editor, selectedMediaPos, "right")}
+            className={`${fmtBtnClass(false)} w-6.5`}
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+
+          <span className="mx-0.5 h-4 w-px bg-current opacity-15" />
+          <div className="flex items-center gap-0.5 rounded bg-black/5 p-0.5 dark:bg-white/6">
+            {MEDIA_LAYOUT_OPTIONS.map((opt) => {
+              const currentLayout =
+                ((selectedMediaNode.attrs.layout as MediaLayoutMode) || "block") as MediaLayoutMode;
+              const isActive = !selectedMediaCtx?.inRow && currentLayout === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  title={opt.label}
+                  onClick={() => setMediaLayoutMode(editor, selectedMediaPos, opt.id)}
+                  className={`rounded px-1.5 py-0.5 text-[11px] transition-colors ${
+                    isActive
+                      ? "bg-white font-medium shadow-xs dark:bg-white/20"
+                      : "opacity-75 hover:opacity-100"
+                  }`}
+                >
+                  {opt.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+          {!selectedMediaCtx?.inRow &&
+            selectedMediaNode.attrs.layout === "float" && (
+              <>
+                <button
+                  type="button"
+                  title="Toggle Behind Text / In Front of Text"
+                  onClick={() =>
+                    setMediaBehindText(
+                      editor,
+                      selectedMediaPos,
+                      !selectedMediaNode.attrs.behindText
+                    )
+                  }
+                  className={`${fmtBtnClass(!!selectedMediaNode.attrs.behindText)} px-1.5 text-[11px]`}
+                >
+                  {selectedMediaNode.attrs.behindText ? "Behind" : "Front"}
+                </button>
+                <button
+                  type="button"
+                  title="Reset free float position"
+                  onClick={() => resetMediaFloatPosition(editor, selectedMediaPos)}
+                  className={`${fmtBtnClass(false)} px-1.5 text-[11px]`}
+                >
+                  Reset
+                </button>
+              </>
+            )}
+        </>
+      )}
 
       {inCodeBlock && !isCodeFile && (
         <>

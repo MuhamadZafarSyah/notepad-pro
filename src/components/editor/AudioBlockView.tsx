@@ -3,7 +3,8 @@ import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import {
   AlertTriangle,
-  FolderOpen,
+  GripVertical,
+  Move,
   Pause,
   Play,
   RefreshCw,
@@ -12,7 +13,16 @@ import {
   VolumeX,
 } from "lucide-react";
 import { api, fileNameFromPath, toAssetUrl } from "../../lib/tauriApi";
-import type { MediaAlign } from "./mediaExtensions";
+import type { MediaAlign, MediaLayoutMode } from "./mediaExtensions";
+import { getMediaContext } from "./mediaLayoutUtils";
+import { startPointerMediaDrag } from "./mediaDragState";
+import {
+  MediaDropOverlay,
+  MediaHoverToolbar,
+  useCoalescedMediaResize,
+  useMediaDropIndicator,
+  useMediaNodeLayoutSync,
+} from "./MediaCardControls";
 
 const ALIGN_FLEX: Record<MediaAlign, string> = {
   left: "justify-start",
@@ -33,13 +43,20 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
   deleteNode,
   editor,
   getPos,
+  selected,
 }) => {
   const sourcePath = (node.attrs.sourcePath as string) || "";
   const width = (node.attrs.width as number | null) ?? 420;
+  const rowFlex = (node.attrs.rowFlex as number | null) ?? null;
   const name = (node.attrs.name as string) || fileNameFromPath(sourcePath);
   const align = ((node.attrs.align as MediaAlign) || "left") as MediaAlign;
+  const layout = ((node.attrs.layout as MediaLayoutMode) || "block") as MediaLayoutMode;
+  const floatX = Number(node.attrs.floatX ?? 0);
+  const floatY = Number(node.attrs.floatY ?? 0);
+  const behindText = !!node.attrs.behindText;
 
   const [missing, setMissing] = useState(false);
+  const [floatPreview, setFloatPreview] = useState<{ x: number; y: number } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -47,6 +64,34 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
 
   const boxRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
+
+  const pos = typeof getPos === "function" ? getPos() : undefined;
+  const inRow = typeof pos === "number" ? getMediaContext(editor, pos).inRow : false;
+
+  const { effectiveWidth, effectiveRowFlex, startResize } = useCoalescedMediaResize({
+    boxRef,
+    inRow,
+    width,
+    defaultWidth: 420,
+    defaultAspect: 6,
+    minWidth: 240,
+    maxWidth: 840,
+    rowFlex,
+    updateAttributes,
+  });
+
+  useMediaNodeLayoutSync(boxRef, {
+    inRow,
+    rowFlex: effectiveRowFlex,
+    layout,
+    width: effectiveWidth,
+    behindText,
+  });
+  const { dropSide, isDraggingSelf } = useMediaDropIndicator(pos);
+  const isWrap = !inRow && (layout === "wrapLeft" || layout === "wrapRight");
+  const isFreeFloat = !inRow && layout === "float";
+  const activeFloatX = floatPreview ? floatPreview.x : floatX;
+  const activeFloatY = floatPreview ? floatPreview.y : floatY;
 
   useEffect(() => {
     let active = true;
@@ -123,29 +168,6 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
     }
   };
 
-  const startResize = (edge: "left" | "right", e: React.MouseEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const rect = boxRef.current?.getBoundingClientRect();
-    const startX = e.clientX;
-    const startW = rect?.width || width;
-
-    const onMove = (moveEvt: MouseEvent) => {
-      const dx = moveEvt.clientX - startX;
-      const delta = edge === "right" ? dx : -dx;
-      const nextW = Math.max(240, Math.min(840, Math.round(startW + delta)));
-      updateAttributes({ width: nextW });
-    };
-
-    const onUp = () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-  };
-
   if (missing) {
     return (
       <NodeViewWrapper className={`my-2 flex w-full select-none ${ALIGN_FLEX[align]}`}>
@@ -181,13 +203,32 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
   }
 
   return (
-    <NodeViewWrapper className={`my-2 flex w-full select-none ${ALIGN_FLEX[align]}`}>
+    <NodeViewWrapper
+      className={
+        inRow || isWrap || isFreeFloat
+          ? `flex w-full items-center select-none ${isDraggingSelf ? "opacity-45" : ""}`
+          : `my-2 flex w-full select-none ${ALIGN_FLEX[align]} ${isDraggingSelf ? "opacity-45" : ""}`
+      }
+    >
       <div
         ref={boxRef}
+        data-media-pos={typeof pos === "number" ? pos : undefined}
         onClick={selectThisNode}
-        className="group relative flex max-w-full items-center gap-2.5 rounded-full border px-2.5 py-1.5 transition-colors"
+        className={`group relative flex max-w-full items-center gap-2 rounded-xl border px-2.5 py-2 transition-colors ${
+          inRow || isWrap ? "w-full" : ""
+        } ${isFreeFloat ? "max-w-[calc(100vw-48px)] shadow-xl" : ""} ${
+          selected ? "ring-2 ring-[#0067c0] dark:ring-[#4cc2ff]" : ""
+        }`}
         style={{
-          width: `${width}px`,
+          width:
+            inRow || isWrap
+              ? "100%"
+              : isFreeFloat
+              ? `${effectiveWidth || 320}px`
+              : `${effectiveWidth || 420}px`,
+          position: isFreeFloat ? "relative" : undefined,
+          left: isFreeFloat ? `${activeFloatX}px` : undefined,
+          top: isFreeFloat ? `${activeFloatY}px` : undefined,
           backgroundColor: "var(--np-surface)",
           borderColor: "var(--np-border)",
         }}
@@ -204,6 +245,43 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
           onError={() => setMissing(true)}
           className="hidden"
         />
+
+        {editor.isEditable && typeof pos === "number" && (
+          <button
+            type="button"
+            title={
+              isFreeFloat
+                ? "Drag anywhere on canvas"
+                : "Drag to move anywhere or place side-by-side"
+            }
+            aria-label="Drag audio to reposition"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              startPointerMediaDrag(e, {
+                editor,
+                fromPos: pos,
+                label: name,
+                cardEl: boxRef.current,
+                isFreeFloat,
+                startFloatX: floatX,
+                startFloatY: floatY,
+                onFloatPreview: (x, y) => setFloatPreview({ x, y }),
+                onFloatCommit: (x, y) => {
+                  setFloatPreview(null);
+                  updateAttributes({ floatX: x, floatY: y });
+                },
+              });
+            }}
+            className="no-print -ml-1 flex h-6 w-4 shrink-0 cursor-grab items-center justify-center rounded opacity-45 hover:bg-black/5 hover:opacity-100 active:cursor-grabbing dark:hover:bg-white/10"
+          >
+            {isFreeFloat ? (
+              <Move className="h-3.5 w-3.5" />
+            ) : (
+              <GripVertical className="h-3.5 w-3.5" />
+            )}
+          </button>
+        )}
 
         {/* Play / Pause pill */}
         <button
@@ -240,40 +318,28 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
           />
         </div>
 
-        {/* Mute + hover actions */}
-        <div className="no-print flex shrink-0 items-center gap-0.5">
-          <button
-            type="button"
-            title={muted ? "Unmute" : "Mute"}
-            onClick={toggleMute}
-            className="rounded-full p-1 opacity-70 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
-          >
-            {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-          </button>
+        {/* Mute button */}
+        <button
+          type="button"
+          title={muted ? "Unmute" : "Mute"}
+          onClick={toggleMute}
+          className="no-print shrink-0 rounded-full p-1 opacity-70 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
+        >
+          {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+        </button>
 
-          <button
-            type="button"
-            title="Reveal in Explorer"
-            onClick={(e) => {
-              e.stopPropagation();
-              void api.revealInExplorer(sourcePath);
-            }}
-            className="hidden rounded-full p-1 opacity-70 hover:bg-black/5 hover:opacity-100 group-hover:block dark:hover:bg-white/10"
-          >
-            <FolderOpen className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Remove audio"
-            onClick={(e) => {
-              e.stopPropagation();
-              deleteNode();
-            }}
-            className="hidden rounded-full p-1 text-red-500 hover:bg-red-500/15 group-hover:block"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        <MediaDropOverlay side={dropSide} />
+        <MediaHoverToolbar
+          editor={editor}
+          pos={pos}
+          sourcePath={sourcePath}
+          label="audio"
+          layout={inRow ? "block" : layout}
+          behindText={behindText}
+          renderedWidth={boxRef.current?.getBoundingClientRect().width}
+          toolbarClassName="-top-3 right-2"
+          onDelete={deleteNode}
+        />
 
         {/* Left & Right horizontal resize handles */}
         <div

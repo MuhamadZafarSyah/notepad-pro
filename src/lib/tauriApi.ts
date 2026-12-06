@@ -111,6 +111,15 @@ export function docJsonToPlainText(contentJson: string): string {
       if (node.type === "localImage") return "[Image]";
       if (node.type === "localVideo") return "[Video]";
       if (node.type === "localAudio") return "[Audio]";
+      if (node.type === "mediaRow") {
+        return (node.content ?? []).map(extractText).join(" ");
+      }
+      if (node.type === "columnList") {
+        return (node.content ?? []).map(extractText).join("\n");
+      }
+      if (node.type === "column") {
+        return (node.content ?? []).map(extractText).join("\n");
+      }
       if (!node.content) return "";
       return node.content.map(extractText).join("");
     };
