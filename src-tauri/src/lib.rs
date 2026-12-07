@@ -42,6 +42,8 @@ pub fn run() {
             db::save_session_state,
             fonts::list_system_fonts,
             media::save_clipboard_image,
+            media::read_clipboard_text,
+            media::write_clipboard_text,
             media::save_base64_image,
             media::check_files_exist,
             media::reveal_in_explorer,

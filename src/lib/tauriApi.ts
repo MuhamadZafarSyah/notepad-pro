@@ -26,6 +26,8 @@ export const api = {
     invoke<void>("save_session_state", { session }),
   listSystemFonts: () => invoke<SystemFontFamily[]>("list_system_fonts"),
   saveClipboardImage: () => invoke<SavedMediaResult | null>("save_clipboard_image"),
+  readClipboardText: () => invoke<string | null>("read_clipboard_text"),
+  writeClipboardText: (text: string) => invoke<void>("write_clipboard_text", { text }),
   saveBase64Image: (dataUrl: string) =>
     invoke<SavedMediaResult>("save_base64_image", { dataUrl }),
   checkFilesExist: (paths: string[]) =>

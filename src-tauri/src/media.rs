@@ -53,6 +53,30 @@ pub fn save_clipboard_image(app: AppHandle) -> Result<Option<SavedMediaResult>, 
     }))
 }
 
+/// Reads plain text from the Windows clipboard using `arboard`.
+#[tauri::command]
+pub fn read_clipboard_text() -> Result<Option<String>, String> {
+    let mut clipboard = match arboard::Clipboard::new() {
+        Ok(cb) => cb,
+        Err(_) => return Ok(None),
+    };
+    match clipboard.get_text() {
+        Ok(text) if !text.is_empty() => Ok(Some(text)),
+        _ => Ok(None),
+    }
+}
+
+/// Writes plain text to the Windows clipboard using `arboard`.
+#[tauri::command]
+pub fn write_clipboard_text(text: String) -> Result<(), String> {
+    let mut clipboard = arboard::Clipboard::new()
+        .map_err(|e| format!("Failed to access clipboard: {e}"))?;
+    clipboard
+        .set_text(text)
+        .map_err(|e| format!("Failed to write clipboard text: {e}"))?;
+    Ok(())
+}
+
 /// Saves a base64-encoded image (e.g. from pasted web HTML) into the managed media folder.
 #[tauri::command]
 pub fn save_base64_image(

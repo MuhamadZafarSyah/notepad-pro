@@ -757,12 +757,100 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       };
     }, [editor, insertAudioPath, insertImagePath, insertVideoPath, openExternalFilePath, showToast]);
 
-    // Dismiss custom context menu
+    // Dismiss custom context menu on click, Escape, or window blur
     useEffect(() => {
+      if (!contextMenu) return;
       const close = () => setContextMenu(null);
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape") setContextMenu(null);
+      };
       window.addEventListener("click", close);
-      return () => window.removeEventListener("click", close);
+      window.addEventListener("blur", close);
+      window.addEventListener("keydown", onKey);
+      return () => {
+        window.removeEventListener("click", close);
+        window.removeEventListener("blur", close);
+        window.removeEventListener("keydown", onKey);
+      };
+    }, [contextMenu]);
+
+    const writeTextToClipboard = useCallback(async (text: string): Promise<boolean> => {
+      try {
+        await api.writeClipboardText(text);
+        return true;
+      } catch {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch {
+          return false;
+        }
+      }
     }, []);
+
+    const readTextFromClipboard = useCallback(async (): Promise<string | null> => {
+      try {
+        const text = await api.readClipboardText();
+        if (text && text.length > 0) return text;
+      } catch {
+        // Fallback to browser clipboard API when outside Tauri runtime
+      }
+      try {
+        const text = await navigator.clipboard.readText();
+        return text && text.length > 0 ? text : null;
+      } catch {
+        return null;
+      }
+    }, []);
+
+    const getSelectedEditorText = useCallback((): string => {
+      if (!editor) return "";
+      const { selection } = editor.state;
+      if (!selection.empty) {
+        const docText = editor.state.doc.textBetween(selection.from, selection.to, "\n");
+        if (docText) return docText;
+      }
+      return window.getSelection()?.toString() ?? "";
+    }, [editor]);
+
+    const handleContextCopy = useCallback(async () => {
+      const selectedText = getSelectedEditorText();
+      if (!selectedText) return;
+      const ok = await writeTextToClipboard(selectedText);
+      if (!ok) {
+        showToast("Unable to copy text to clipboard.");
+      }
+    }, [getSelectedEditorText, showToast, writeTextToClipboard]);
+
+    const handleContextCut = useCallback(async () => {
+      if (!editor || isReadOnly) return;
+      const selectedText = getSelectedEditorText();
+      if (!selectedText) return;
+      const ok = await writeTextToClipboard(selectedText);
+      if (ok) {
+        editor.chain().focus().deleteSelection().run();
+      } else {
+        showToast("Unable to access clipboard.");
+      }
+    }, [editor, getSelectedEditorText, isReadOnly, showToast, writeTextToClipboard]);
+
+    const handleContextPaste = useCallback(async () => {
+      if (!editor || isReadOnly) return;
+      const text = await readTextFromClipboard();
+      if (text !== null) {
+        const trimmed = text.trim();
+        if (trimmed && isNotepadProShareLink(trimmed)) {
+          void openSharedLinkRef.current(trimmed);
+          return;
+        }
+        editor.commands.focus();
+        editor.view.pasteText(text);
+        return;
+      }
+      if (!isCodeFileRef.current) {
+        await handleClipboardImagePaste(editor);
+      }
+    }, [editor, handleClipboardImagePaste, isReadOnly, readTextFromClipboard]);
 
     const insertMediaFromPicker = useCallback(
       async (
@@ -1008,140 +1096,222 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         )}
 
         {/* Right-click context menu */}
-        {contextMenu && (
-          <div
-            className="winpad-animate-pop fixed z-50 w-56 rounded-lg border p-1 text-[12.5px] shadow-xl select-none"
-            style={{
-              top: Math.min(contextMenu.y, window.innerHeight - 240),
-              left: Math.min(contextMenu.x, window.innerWidth - 230),
-              backgroundColor: "var(--np-surface)",
-              borderColor: "var(--np-border)",
-              color: "var(--np-text)",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {!isReadOnly ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setContextMenu(null);
-                    void insertImageFromPicker();
-                  }}
-                  className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
-                >
-                  Insert image from computer...
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setContextMenu(null);
-                    void insertVideoFromPicker();
-                  }}
-                  className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
-                >
-                  Insert video from computer...
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setContextMenu(null);
-                    void insertAudioFromPicker();
-                  }}
-                  className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
-                >
-                  Insert audio from computer...
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setContextMenu(null);
-                    void pasteImageFromClipboard();
-                  }}
-                  className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
-                >
-                  Paste image from clipboard
-                </button>
-                <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
-              </>
-            ) : (
-              activeNote && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setContextMenu(null);
-                      duplicateNoteAsEditable(activeNote.id);
-                    }}
-                    className="w-full rounded px-3 py-1.5 text-left font-medium hover:bg-black/5 dark:hover:bg-white/10"
-                    style={{ color: "var(--np-accent)" }}
-                  >
-                    Make editable copy
-                  </button>
-                  <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
-                </>
-              )
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setContextMenu(null);
-                editor?.chain().focus().selectAll().run();
+        {contextMenu && (() => {
+          const hasTextSelection = Boolean(
+            editor && (!editor.state.selection.empty || window.getSelection()?.toString())
+          );
+          const hasRangeSelection = Boolean(editor && !editor.state.selection.empty);
+          const menuItemClass =
+            "flex w-full items-center justify-between rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10 disabled:pointer-events-none disabled:opacity-40";
+
+          return (
+            <div
+              className="winpad-animate-pop fixed z-50 w-60 rounded-lg border p-1 text-[12.5px] shadow-xl select-none"
+              style={{
+                top: Math.max(8, Math.min(contextMenu.y, window.innerHeight - 360)),
+                left: Math.max(8, Math.min(contextMenu.x, window.innerWidth - 250)),
+                backgroundColor: "var(--np-surface)",
+                borderColor: "var(--np-border)",
+                color: "var(--np-text)",
               }}
-              className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => e.stopPropagation()}
             >
-              Select all
-            </button>
-            {!isReadOnly && (
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  disabled={!hasRangeSelection}
+                  onClick={() => {
+                    setContextMenu(null);
+                    void handleContextCut();
+                  }}
+                  className={menuItemClass}
+                >
+                  <span>Cut</span>
+                  <span className="text-[11px]" style={{ color: "var(--np-muted)" }}>
+                    Ctrl+X
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={!hasTextSelection}
+                onClick={() => {
+                  setContextMenu(null);
+                  void handleContextCopy();
+                }}
+                className={menuItemClass}
+              >
+                <span>Copy</span>
+                <span className="text-[11px]" style={{ color: "var(--np-muted)" }}>
+                  Ctrl+C
+                </span>
+              </button>
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    void handleContextPaste();
+                  }}
+                  className={menuItemClass}
+                >
+                  <span>Paste</span>
+                  <span className="text-[11px]" style={{ color: "var(--np-muted)" }}>
+                    Ctrl+V
+                  </span>
+                </button>
+              )}
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  disabled={!hasRangeSelection}
+                  onClick={() => {
+                    setContextMenu(null);
+                    editor?.chain().focus().deleteSelection().run();
+                  }}
+                  className={menuItemClass}
+                >
+                  <span>Delete</span>
+                  <span className="text-[11px]" style={{ color: "var(--np-muted)" }}>
+                    Del
+                  </span>
+                </button>
+              )}
+
+              <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
+
               <button
                 type="button"
                 onClick={() => {
                   setContextMenu(null);
-                  insertTimestamp();
+                  editor?.chain().focus().selectAll().run();
                 }}
-                className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+                className={menuItemClass}
               >
-                Insert Time/Date (F5)
+                <span>Select all</span>
+                <span className="text-[11px]" style={{ color: "var(--np-muted)" }}>
+                  Ctrl+A
+                </span>
               </button>
-            )}
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    insertTimestamp();
+                  }}
+                  className={menuItemClass}
+                >
+                  <span>Insert Time/Date</span>
+                  <span className="text-[11px]" style={{ color: "var(--np-muted)" }}>
+                    F5
+                  </span>
+                </button>
+              )}
 
-            {!isReadOnly && editor?.isActive("table") && (
-              <>
-                <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setContextMenu(null);
-                    editor.chain().focus().addRowAfter().run();
-                  }}
-                  className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
-                >
-                  Add table row below
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setContextMenu(null);
-                    editor.chain().focus().addColumnAfter().run();
-                  }}
-                  className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
-                >
-                  Add table column right
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setContextMenu(null);
-                    editor.chain().focus().deleteTable().run();
-                  }}
-                  className="w-full rounded px-3 py-1.5 text-left text-red-500 hover:bg-red-500/10"
-                >
-                  Delete table
-                </button>
-              </>
-            )}
-          </div>
-        )}
+              {!isReadOnly && !isCodeFile ? (
+                <>
+                  <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextMenu(null);
+                      void insertImageFromPicker();
+                    }}
+                    className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+                  >
+                    Insert image from computer...
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextMenu(null);
+                      void insertVideoFromPicker();
+                    }}
+                    className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+                  >
+                    Insert video from computer...
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextMenu(null);
+                      void insertAudioFromPicker();
+                    }}
+                    className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+                  >
+                    Insert audio from computer...
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextMenu(null);
+                      void pasteImageFromClipboard();
+                    }}
+                    className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+                  >
+                    Paste image from clipboard
+                  </button>
+                </>
+              ) : (
+                isReadOnly &&
+                activeNote && (
+                  <>
+                    <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setContextMenu(null);
+                        duplicateNoteAsEditable(activeNote.id);
+                      }}
+                      className="w-full rounded px-3 py-1.5 text-left font-medium hover:bg-black/5 dark:hover:bg-white/10"
+                      style={{ color: "var(--np-accent)" }}
+                    >
+                      Make editable copy
+                    </button>
+                  </>
+                )
+              )}
+
+              {!isReadOnly && editor?.isActive("table") && (
+                <>
+                  <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextMenu(null);
+                      editor.chain().focus().addRowAfter().run();
+                    }}
+                    className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+                  >
+                    Add table row below
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextMenu(null);
+                      editor.chain().focus().addColumnAfter().run();
+                    }}
+                    className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+                  >
+                    Add table column right
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextMenu(null);
+                      editor.chain().focus().deleteTable().run();
+                    }}
+                    className="w-full rounded px-3 py-1.5 text-left text-red-500 hover:bg-red-500/10"
+                  >
+                    Delete table
+                  </button>
+                </>
+              )}
+            </div>
+          );
+        })()}
       </div>
     );
   }
