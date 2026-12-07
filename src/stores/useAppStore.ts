@@ -52,6 +52,7 @@ interface AppStore {
 
   findOpen: boolean;
   findReplaceMode: boolean;
+  findFocusTick: number;
   settingsOpen: boolean;
   shareOpen: boolean;
   openLinkModalOpen: boolean;
@@ -217,6 +218,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   findOpen: false,
   findReplaceMode: false,
+  findFocusTick: 0,
   settingsOpen: false,
   shareOpen: false,
   openLinkModalOpen: false,
@@ -1000,7 +1002,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   setFindOpen: (open: boolean, replaceMode = false) => {
-    set({ findOpen: open, findReplaceMode: replaceMode });
+    set((s) => ({
+      findOpen: open,
+      findReplaceMode: replaceMode,
+      findFocusTick: open ? s.findFocusTick + 1 : s.findFocusTick,
+    }));
   },
 
   setSettingsOpen: (open: boolean) => set({ settingsOpen: open }),

@@ -9,7 +9,7 @@ interface FindBarProps {
 }
 
 export const FindBar: React.FC<FindBarProps> = ({ editor }) => {
-  const { findOpen, findReplaceMode, activeTabId, setFindOpen } = useAppStore();
+  const { findOpen, findReplaceMode, findFocusTick, activeTabId, setFindOpen } = useAppStore();
   const [query, setQuery] = useState("");
   const [replaceText, setReplaceText] = useState("");
   const [matchStatus, setMatchStatus] = useState("");
@@ -42,7 +42,7 @@ export const FindBar: React.FC<FindBarProps> = ({ editor }) => {
     }
     findInputRef.current?.focus();
     findInputRef.current?.select();
-  }, [findOpen, applyHighlightMeta]);
+  }, [findOpen, findFocusTick, applyHighlightMeta]);
 
   // Update highlights dynamically when query changes without stealing focus from input
   useEffect(() => {
@@ -142,7 +142,7 @@ export const FindBar: React.FC<FindBarProps> = ({ editor }) => {
 
   return (
     <div
-      className="winpad-animate-find no-print fixed top-[80px] right-6 z-40 w-[330px] rounded-lg border p-2.5 shadow-xl"
+      className="winpad-find-bar winpad-animate-find no-print fixed top-[80px] right-6 z-40 w-[330px] rounded-lg border p-2.5 shadow-xl"
       style={{
         backgroundColor: "var(--np-surface)",
         borderColor: "var(--np-border)",

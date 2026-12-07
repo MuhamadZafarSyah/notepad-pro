@@ -40,7 +40,7 @@ import {
 } from "./mediaDragState";
 import { WinPadCodeBlock } from "./codeBlockExtension";
 import { BlockFocusExtension } from "./blockFocusExtension";
-import { FindHighlightExtension } from "./findHighlight";
+import { FindHighlightExtension, findHighlightKey } from "./findHighlight";
 import {
   SlashCommandMenu,
   buildSlashCommands,
@@ -622,8 +622,13 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
           ? cachedState
           : createIsolatedEditorState(editor, activeNote.contentJson);
         editor.view.updateState(nextState);
+        if (!useAppStore.getState().findOpen && findHighlightKey.getState(editor.state)?.query) {
+          editor.view.dispatch(
+            editor.state.tr.setMeta(findHighlightKey, { query: "", activeIndex: 0 })
+          );
+        }
         if (activeTabId) {
-          editorStateMemoryRef.current[activeTabId] = nextState;
+          editorStateMemoryRef.current[activeTabId] = editor.state;
         }
       } finally {
         isHydratingRef.current = false;
@@ -633,14 +638,19 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       requestAnimationFrame(() => {
         if (!editor || editor.isDestroyed) return;
         const maxPos = editor.state.doc.content.size;
+        const findBarFocused = Boolean(document.activeElement?.closest(".winpad-find-bar"));
         if (saved) {
           const from = Math.max(0, Math.min(saved.from, maxPos));
           const to = Math.max(0, Math.min(saved.to, maxPos));
-          editor.chain().focus().setTextSelection({ from, to }).run();
+          if (findBarFocused) {
+            editor.commands.setTextSelection({ from, to });
+          } else {
+            editor.chain().focus().setTextSelection({ from, to }).run();
+          }
           if (scrollContainerRef.current) {
             scrollContainerRef.current.scrollTop = saved.scrollTop;
           }
-        } else {
+        } else if (!findBarFocused) {
           editor.commands.focus(isCodeFile ? "start" : "end");
         }
         computeStats(editor);
