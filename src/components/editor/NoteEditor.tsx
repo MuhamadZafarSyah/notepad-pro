@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
-import { EditorState } from "@tiptap/pm/state";
+import { EditorState, NodeSelection } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -19,7 +19,25 @@ import Highlight from "@tiptap/extension-highlight";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { Copy, FilePlus2, Lock } from "lucide-react";
-import { LocalAudioNode, LocalImageNode, LocalVideoNode } from "./mediaExtensions";
+import {
+  LocalAudioNode,
+  LocalImageNode,
+  LocalVideoNode,
+} from "./mediaExtensions";
+import {
+  buildMediaNodeSpec,
+  insertInlineMediaSpecs,
+  isMediaNodeName,
+  mediaTypeFromPath,
+  normalizeMediaDocJson,
+} from "./mediaLayoutUtils";
+import {
+  detectInlineDropCaret,
+  getInlineDropCaret,
+  setInlineDropCaret,
+  subscribeMediaDrag,
+  type InlineDropCaret,
+} from "./mediaDragState";
 import { WinPadCodeBlock } from "./codeBlockExtension";
 import { BlockFocusExtension } from "./blockFocusExtension";
 import { FindHighlightExtension } from "./findHighlight";
@@ -34,10 +52,6 @@ import {
   api,
   docJsonToPlainText,
   EMPTY_DOC_JSON,
-  fileNameFromPath,
-  isAudioPath,
-  isImagePath,
-  isVideoPath,
 } from "../../lib/tauriApi";
 import { isNotepadProShareLink } from "../../lib/shareNote";
 import {
@@ -48,6 +62,28 @@ import {
 } from "../../lib/codeLanguages";
 import { useAppStore } from "../../stores/useAppStore";
 import { FindBar } from "../FindBar";
+
+const DocDropLineIndicator: React.FC = () => {
+  const [caret, setCaret] = useState<InlineDropCaret | null>(() => getInlineDropCaret());
+
+  useEffect(() => {
+    return subscribeMediaDrag(() => setCaret(getInlineDropCaret()));
+  }, []);
+
+  if (!caret) return null;
+
+  return (
+    <div
+      className="pointer-events-none fixed z-50 w-0.5 rounded-full shadow-sm"
+      style={{
+        left: caret.rect.left,
+        top: caret.rect.top,
+        height: caret.rect.height,
+        backgroundColor: "var(--np-accent)",
+      }}
+    />
+  );
+};
 
 export interface NoteEditorHandle {
   getEditor: () => Editor | null;
@@ -245,63 +281,19 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
     const insertImagePath = useCallback(
       async (ed: Editor, filePath: string, mode: "reference" | "managed") => {
         await api.allowAssetPath(filePath).catch(() => {});
-        ed.chain()
-          .focus()
-          .insertContent([
-            {
-              type: "localImage",
-              attrs: {
-                sourcePath: filePath,
-                mode,
-                name: fileNameFromPath(filePath),
-                align: "left",
-              },
-            },
-            { type: "paragraph" },
-          ])
-          .run();
+        insertInlineMediaSpecs(ed, [buildMediaNodeSpec(filePath, "localImage", mode)]);
       },
       []
     );
 
     const insertVideoPath = useCallback(async (ed: Editor, filePath: string) => {
       await api.allowAssetPath(filePath).catch(() => {});
-      ed.chain()
-        .focus()
-        .insertContent([
-          {
-            type: "localVideo",
-            attrs: {
-              sourcePath: filePath,
-              mode: "reference",
-              width: 560,
-              name: fileNameFromPath(filePath),
-              align: "left",
-            },
-          },
-          { type: "paragraph" },
-        ])
-        .run();
+      insertInlineMediaSpecs(ed, [buildMediaNodeSpec(filePath, "localVideo")]);
     }, []);
 
     const insertAudioPath = useCallback(async (ed: Editor, filePath: string) => {
       await api.allowAssetPath(filePath).catch(() => {});
-      ed.chain()
-        .focus()
-        .insertContent([
-          {
-            type: "localAudio",
-            attrs: {
-              sourcePath: filePath,
-              mode: "reference",
-              width: 440,
-              name: fileNameFromPath(filePath),
-              align: "left",
-            },
-          },
-          { type: "paragraph" },
-        ])
-        .run();
+      insertInlineMediaSpecs(ed, [buildMediaNodeSpec(filePath, "localAudio")]);
     }, []);
 
     const handleClipboardImagePaste = useCallback(
@@ -376,14 +368,44 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         LocalVideoNode,
         LocalAudioNode,
       ],
-      content: activeNote
-        ? JSON.parse(activeNote.contentJson || EMPTY_DOC_JSON)
-        : JSON.parse(EMPTY_DOC_JSON),
+      content: normalizeMediaDocJson(
+        activeNote
+          ? JSON.parse(activeNote.contentJson || EMPTY_DOC_JSON)
+          : JSON.parse(EMPTY_DOC_JSON)
+      ),
       editorProps: {
         attributes: {
           class: "winpad-editor",
         },
         handleKeyDown: (view, event) => {
+          // Pressing Enter when an inline media node is selected pushes it down cleanly (like MS Word)
+          if (
+            event.key === "Enter" &&
+            !event.shiftKey &&
+            view.state.selection instanceof NodeSelection &&
+            isMediaNodeName(view.state.selection.node.type.name)
+          ) {
+            event.preventDefault();
+            const selPos = view.state.selection.from;
+            const $pos = view.state.doc.resolve(selPos);
+            const tr = view.state.tr;
+
+            if (selPos > $pos.start()) {
+              tr.split(selPos);
+              tr.setSelection(NodeSelection.create(tr.doc, selPos + 2));
+            } else {
+              const pType = view.state.schema.nodes.paragraph;
+              if (pType) {
+                const emptyP = pType.create();
+                const blockPos = $pos.before();
+                tr.insert(blockPos, emptyP);
+                tr.setSelection(NodeSelection.create(tr.doc, selPos + emptyP.nodeSize));
+              }
+            }
+            view.dispatch(tr.scrollIntoView());
+            return true;
+          }
+
           // Delete entire table when all cells are highlighted with CellSelection and user presses Backspace/Delete
           if (
             (event.key === "Backspace" || event.key === "Delete") &&
@@ -529,7 +551,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
     const createIsolatedEditorState = useCallback((ed: Editor, contentJson: string) => {
       let docNode;
       try {
-        const parsed = JSON.parse(contentJson || EMPTY_DOC_JSON);
+        const parsed = normalizeMediaDocJson(JSON.parse(contentJson || EMPTY_DOC_JSON));
         docNode = ed.schema.nodeFromJSON(parsed);
       } catch {
         docNode = ed.schema.nodeFromJSON(JSON.parse(EMPTY_DOC_JSON));
@@ -669,34 +691,44 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         .onDragDropEvent(async (event) => {
           if (cancelled) return;
           if (event.payload.type === "over" || event.payload.type === "enter") {
-            setDragHover(true);
+            const pos = event.payload.position;
+            const dpr = window.devicePixelRatio || 1;
+            const target = pos
+              ? detectInlineDropCaret(editor, pos.x / dpr, pos.y / dpr)
+              : null;
+            setInlineDropCaret(target);
+            setDragHover(!target);
           } else if (event.payload.type === "leave") {
             setDragHover(false);
+            setInlineDropCaret(null);
           } else if (event.payload.type === "drop") {
+            const pos = event.payload.position;
+            const dpr = window.devicePixelRatio || 1;
+            const dropTarget = pos
+              ? detectInlineDropCaret(editor, pos.x / dpr, pos.y / dpr)
+              : null;
             setDragHover(false);
+            setInlineDropCaret(null);
+
             const uniquePaths = Array.from(new Set(event.payload.paths));
+            const mediaSpecs = [];
+
             for (const p of uniquePaths) {
-              if (isImagePath(p)) {
+              const kind = mediaTypeFromPath(p);
+              if (kind) {
                 if (isCodeFileRef.current) {
-                  showToast("Switch to a .npro tab to embed images.");
+                  showToast("Switch to a .npro tab to embed media.");
                 } else {
-                  await insertImagePath(editor, p, "reference");
-                }
-              } else if (isVideoPath(p)) {
-                if (isCodeFileRef.current) {
-                  showToast("Switch to a .npro tab to embed videos.");
-                } else {
-                  await insertVideoPath(editor, p);
-                }
-              } else if (isAudioPath(p)) {
-                if (isCodeFileRef.current) {
-                  showToast("Switch to a .npro tab to embed audio.");
-                } else {
-                  await insertAudioPath(editor, p);
+                  await api.allowAssetPath(p).catch(() => {});
+                  mediaSpecs.push(buildMediaNodeSpec(p, kind));
                 }
               } else {
                 await openExternalFilePath(p);
               }
+            }
+
+            if (mediaSpecs.length > 0) {
+              insertInlineMediaSpecs(editor, mediaSpecs, dropTarget?.insertPos);
             }
           }
         })
@@ -722,63 +754,66 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       return () => window.removeEventListener("click", close);
     }, []);
 
-    const insertImageFromPicker = useCallback(async () => {
-      if (!editor) return;
-      if (isCodeFileRef.current) {
-        showToast("Switch to a .npro tab to embed images.");
-        return;
-      }
-      const picked = await openFileDialog({
-        multiple: true,
-        filters: [
-          { name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg"] },
-        ],
-      });
-      if (!picked) return;
-      const list = Array.isArray(picked) ? picked : [picked];
-      for (const p of list) {
-        await insertImagePath(editor, p, "reference");
-      }
-    }, [editor, insertImagePath, showToast]);
+    const insertMediaFromPicker = useCallback(
+      async (
+        kind: "localImage" | "localVideo" | "localAudio",
+        filterName: string,
+        extensions: string[],
+        codeHint: string
+      ) => {
+        if (!editor) return;
+        if (isCodeFileRef.current) {
+          showToast(codeHint);
+          return;
+        }
+        const picked = await openFileDialog({
+          multiple: true,
+          filters: [{ name: filterName, extensions }],
+        });
+        if (!picked) return;
+        const list = Array.isArray(picked) ? picked : [picked];
+        const specs = [];
+        for (const p of list) {
+          await api.allowAssetPath(p).catch(() => {});
+          specs.push(buildMediaNodeSpec(p, kind));
+        }
+        insertInlineMediaSpecs(editor, specs);
+      },
+      [editor, showToast]
+    );
 
-    const insertVideoFromPicker = useCallback(async () => {
-      if (!editor) return;
-      if (isCodeFileRef.current) {
-        showToast("Switch to a .npro tab to embed videos.");
-        return;
-      }
-      const picked = await openFileDialog({
-        multiple: true,
-        filters: [{ name: "Videos", extensions: ["mp4", "webm", "mov", "m4v", "ogg"] }],
-      });
-      if (!picked) return;
-      const list = Array.isArray(picked) ? picked : [picked];
-      for (const p of list) {
-        await insertVideoPath(editor, p);
-      }
-    }, [editor, insertVideoPath, showToast]);
+    const insertImageFromPicker = useCallback(
+      () =>
+        insertMediaFromPicker(
+          "localImage",
+          "Images",
+          ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg"],
+          "Switch to a .npro tab to embed images."
+        ),
+      [insertMediaFromPicker]
+    );
 
-    const insertAudioFromPicker = useCallback(async () => {
-      if (!editor) return;
-      if (isCodeFileRef.current) {
-        showToast("Switch to a .npro tab to embed audio.");
-        return;
-      }
-      const picked = await openFileDialog({
-        multiple: true,
-        filters: [
-          {
-            name: "Audio",
-            extensions: ["mp3", "wav", "m4a", "aac", "flac", "opus", "weba", "ogg"],
-          },
-        ],
-      });
-      if (!picked) return;
-      const list = Array.isArray(picked) ? picked : [picked];
-      for (const p of list) {
-        await insertAudioPath(editor, p);
-      }
-    }, [editor, insertAudioPath, showToast]);
+    const insertVideoFromPicker = useCallback(
+      () =>
+        insertMediaFromPicker(
+          "localVideo",
+          "Videos",
+          ["mp4", "webm", "mov", "m4v", "ogg"],
+          "Switch to a .npro tab to embed videos."
+        ),
+      [insertMediaFromPicker]
+    );
+
+    const insertAudioFromPicker = useCallback(
+      () =>
+        insertMediaFromPicker(
+          "localAudio",
+          "Audio",
+          ["mp3", "wav", "m4a", "aac", "flac", "opus", "weba", "ogg"],
+          "Switch to a .npro tab to embed audio."
+        ),
+      [insertMediaFromPicker]
+    );
 
     useEffect(() => {
       pickerRefs.current.insertImage = insertImageFromPicker;
@@ -940,6 +975,8 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             item.run(editor, range);
           }}
         />
+
+        <DocDropLineIndicator />
 
         {/* Drag & Drop overlay */}
         {dragHover && (

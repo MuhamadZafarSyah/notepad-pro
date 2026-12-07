@@ -231,6 +231,26 @@ function renderDocNode(node: ShareDocNode, key: string): React.ReactNode {
         </td>
       );
     }
+    case "columnList":
+      return (
+        <div key={key} className="my-3 flex flex-wrap items-start gap-4">
+          {children}
+        </div>
+      );
+    case "column": {
+      const colFlex = Number(node.attrs?.colFlex ?? 1) || 1;
+      return (
+        <div key={key} style={{ flex: `${colFlex} 1 220px`, minWidth: 0 }}>
+          {children}
+        </div>
+      );
+    }
+    case "mediaRow":
+      return (
+        <div key={key} className="my-3 flex flex-wrap items-center gap-3">
+          {children}
+        </div>
+      );
     default:
       return <React.Fragment key={key}>{children}</React.Fragment>;
   }

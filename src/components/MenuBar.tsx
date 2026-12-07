@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Editor } from "@tiptap/react";
-import { NodeSelection } from "@tiptap/pm/state";
 import {
   AlignCenter,
   AlignLeft,
@@ -207,34 +206,14 @@ export const MenuBar: React.FC<MenuBarProps> = ({
         : "hover:bg-black/6 dark:hover:bg-white/10"
     }`;
 
-  const selectedMediaNode =
-    editor &&
-    editor.state.selection instanceof NodeSelection &&
-    (editor.state.selection.node.type.name === "localImage" ||
-      editor.state.selection.node.type.name === "localVideo" ||
-      editor.state.selection.node.type.name === "localAudio")
-      ? editor.state.selection.node
-      : null;
-
-  const currentAlign: MediaAlign = selectedMediaNode
-    ? ((selectedMediaNode.attrs.align as MediaAlign) || "left")
-    : editor?.isActive({ textAlign: "center" })
+  const currentAlign: MediaAlign = editor?.isActive({ textAlign: "center" })
     ? "center"
     : editor?.isActive({ textAlign: "right" })
     ? "right"
     : "left";
 
   const applyAlignment = (align: MediaAlign) => {
-    if (!editor) return;
-    if (selectedMediaNode) {
-      editor
-        .chain()
-        .focus()
-        .updateAttributes(selectedMediaNode.type.name, { align })
-        .run();
-    } else {
-      editor.chain().focus().setTextAlign(align).run();
-    }
+    editor?.chain().focus().setTextAlign(align).run();
   };
 
   const activeHeadingLevel = ([1, 2, 3, 4, 5, 6] as const).find((lvl) =>

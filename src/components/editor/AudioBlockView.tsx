@@ -4,6 +4,7 @@ import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import {
   AlertTriangle,
   FolderOpen,
+  GripVertical,
   Pause,
   Play,
   RefreshCw,
@@ -12,13 +13,12 @@ import {
   VolumeX,
 } from "lucide-react";
 import { api, fileNameFromPath, toAssetUrl } from "../../lib/tauriApi";
-import type { MediaAlign } from "./mediaExtensions";
-
-const ALIGN_FLEX: Record<MediaAlign, string> = {
-  left: "justify-start",
-  center: "justify-center",
-  right: "justify-end",
-};
+import { startPointerMediaDrag } from "./mediaDragState";
+import {
+  useCoalescedMediaResize,
+  useInlineMediaLayoutSync,
+  useIsDraggingSelf,
+} from "./MediaCardControls";
 
 function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return "0:00";
@@ -33,11 +33,12 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
   deleteNode,
   editor,
   getPos,
+  selected,
 }) => {
   const sourcePath = (node.attrs.sourcePath as string) || "";
   const width = (node.attrs.width as number | null) ?? 420;
+  const widthPct = (node.attrs.widthPct as number | null) ?? null;
   const name = (node.attrs.name as string) || fileNameFromPath(sourcePath);
-  const align = ((node.attrs.align as MediaAlign) || "left") as MediaAlign;
 
   const [missing, setMissing] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -47,6 +48,22 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
 
   const boxRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
+
+  const pos = typeof getPos === "function" ? getPos() : undefined;
+  const isDraggingSelf = useIsDraggingSelf(pos);
+
+  const { effectiveWidth, effectiveWidthPct, livePercent, startResize } =
+    useCoalescedMediaResize({
+      boxRef,
+      width,
+      widthPct,
+      defaultWidth: 420,
+      defaultAspect: 6,
+      minWidth: 220,
+      updateAttributes,
+    });
+
+  useInlineMediaLayoutSync(boxRef, effectiveWidth, effectiveWidthPct);
 
   useEffect(() => {
     let active = true;
@@ -68,11 +85,8 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
   }, [sourcePath]);
 
   const selectThisNode = () => {
-    if (typeof getPos === "function") {
-      const pos = getPos();
-      if (typeof pos === "number") {
-        editor.commands.setNodeSelection(pos);
-      }
+    if (typeof pos === "number") {
+      editor.commands.setNodeSelection(pos);
     }
   };
 
@@ -123,33 +137,13 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
     }
   };
 
-  const startResize = (edge: "left" | "right", e: React.MouseEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const rect = boxRef.current?.getBoundingClientRect();
-    const startX = e.clientX;
-    const startW = rect?.width || width;
-
-    const onMove = (moveEvt: MouseEvent) => {
-      const dx = moveEvt.clientX - startX;
-      const delta = edge === "right" ? dx : -dx;
-      const nextW = Math.max(240, Math.min(840, Math.round(startW + delta)));
-      updateAttributes({ width: nextW });
-    };
-
-    const onUp = () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-  };
-
   if (missing) {
     return (
-      <NodeViewWrapper className={`my-2 flex w-full select-none ${ALIGN_FLEX[align]}`}>
-        <div className="flex max-w-xl flex-1 items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-[12.5px]">
+      <NodeViewWrapper as="span" className="inline-block max-w-full align-middle select-none">
+        <div
+          ref={boxRef}
+          className="flex max-w-xl items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-[12.5px]"
+        >
           <div className="flex min-w-0 items-center gap-2.5">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
             <div className="min-w-0">
@@ -170,7 +164,7 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
               type="button"
               onClick={deleteNode}
               className="rounded p-1 text-red-500 hover:bg-red-500/15"
-              title="Remove block"
+              title="Remove audio"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -181,13 +175,20 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
   }
 
   return (
-    <NodeViewWrapper className={`my-2 flex w-full select-none ${ALIGN_FLEX[align]}`}>
+    <NodeViewWrapper
+      as="span"
+      className={`inline-block w-full align-middle select-none ${
+        isDraggingSelf ? "opacity-45" : ""
+      }`}
+    >
       <div
         ref={boxRef}
+        data-media-pos={typeof pos === "number" ? pos : undefined}
         onClick={selectThisNode}
-        className="group relative flex max-w-full items-center gap-2.5 rounded-full border px-2.5 py-1.5 transition-colors"
+        className={`group relative flex w-full max-w-full items-center gap-2 rounded-full border px-2.5 py-1.5 transition-colors ${
+          selected ? "ring-2 ring-[#0067c0] dark:ring-[#4cc2ff]" : ""
+        }`}
         style={{
-          width: `${width}px`,
           backgroundColor: "var(--np-surface)",
           borderColor: "var(--np-border)",
         }}
@@ -204,6 +205,22 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
           onError={() => setMissing(true)}
           className="hidden"
         />
+
+        {editor.isEditable && typeof pos === "number" && (
+          <button
+            type="button"
+            title="Drag to move audio"
+            aria-label="Drag audio"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              startPointerMediaDrag(e, editor, pos, name);
+            }}
+            className="no-print -ml-1 flex h-6 w-4 shrink-0 cursor-grab items-center justify-center rounded opacity-45 hover:bg-black/5 hover:opacity-100 active:cursor-grabbing dark:hover:bg-white/10"
+          >
+            <GripVertical className="h-3.5 w-3.5" />
+          </button>
+        )}
 
         {/* Play / Pause pill */}
         <button
@@ -225,7 +242,9 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <span className="truncate font-medium opacity-90">{name}</span>
             <span className="shrink-0 tabular-nums opacity-60">
-              {formatTime(currentTime)} / {formatTime(duration)}
+              {livePercent !== null
+                ? `${livePercent}%`
+                : `${formatTime(currentTime)} / ${formatTime(duration)}`}
             </span>
           </div>
           <input
@@ -240,7 +259,7 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
           />
         </div>
 
-        {/* Mute + hover actions */}
+        {/* Mute + Reveal + Remove */}
         <div className="no-print flex shrink-0 items-center gap-0.5">
           <button
             type="button"
@@ -250,7 +269,6 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
           >
             {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
           </button>
-
           <button
             type="button"
             title="Reveal in Explorer"
@@ -262,20 +280,22 @@ export const AudioBlockView: React.FC<NodeViewProps> = ({
           >
             <FolderOpen className="h-3.5 w-3.5" />
           </button>
-          <button
-            type="button"
-            title="Remove audio"
-            onClick={(e) => {
-              e.stopPropagation();
-              deleteNode();
-            }}
-            className="hidden rounded-full p-1 text-red-500 hover:bg-red-500/15 group-hover:block"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          {editor.isEditable && (
+            <button
+              type="button"
+              title="Remove audio"
+              onClick={(e) => {
+                e.stopPropagation();
+                deleteNode();
+              }}
+              className="hidden rounded-full p-1 text-red-500 hover:bg-red-500/15 group-hover:block"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
 
-        {/* Left & Right horizontal resize handles */}
+        {/* Left & Right resize handles */}
         <div
           onMouseDown={(e) => startResize("left", e)}
           title="Drag to resize"

@@ -1,18 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
-import { AlertTriangle, FolderOpen, Maximize2, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, RefreshCw, Trash2 } from "lucide-react";
 import { api, fileNameFromPath, toAssetUrl } from "../../lib/tauriApi";
 import { useAppStore } from "../../stores/useAppStore";
-import type { MediaAlign } from "./mediaExtensions";
-
-const ALIGN_FLEX: Record<MediaAlign, string> = {
-  left: "justify-start",
-  center: "justify-center",
-  right: "justify-end",
-};
-
-type ResizeEdge = "left" | "right" | "top" | "bottom";
+import { startPointerMediaDrag } from "./mediaDragState";
+import {
+  MediaHoverToolbar,
+  useCoalescedMediaResize,
+  useInlineMediaLayoutSync,
+  useIsDraggingSelf,
+} from "./MediaCardControls";
 
 export const ImageBlockView: React.FC<NodeViewProps> = ({
   node,
@@ -20,15 +18,32 @@ export const ImageBlockView: React.FC<NodeViewProps> = ({
   deleteNode,
   editor,
   getPos,
+  selected,
 }) => {
   const sourcePath = (node.attrs.sourcePath as string) || "";
-  const width = node.attrs.width as number | null;
+  const width = (node.attrs.width as number | null) ?? null;
+  const widthPct = (node.attrs.widthPct as number | null) ?? null;
   const name = (node.attrs.name as string) || fileNameFromPath(sourcePath);
-  const align = ((node.attrs.align as MediaAlign) || "left") as MediaAlign;
 
   const setLightboxSrc = useAppStore((s) => s.setLightboxSrc);
   const [missing, setMissing] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
+
+  const pos = typeof getPos === "function" ? getPos() : undefined;
+  const isDraggingSelf = useIsDraggingSelf(pos);
+
+  const { effectiveWidth, effectiveWidthPct, livePercent, startResize } =
+    useCoalescedMediaResize({
+      boxRef,
+      width,
+      widthPct,
+      defaultWidth: 360,
+      defaultAspect: 1.5,
+      minWidth: 80,
+      updateAttributes,
+    });
+
+  useInlineMediaLayoutSync(boxRef, effectiveWidth, effectiveWidthPct);
 
   useEffect(() => {
     let active = true;
@@ -50,11 +65,8 @@ export const ImageBlockView: React.FC<NodeViewProps> = ({
   }, [sourcePath]);
 
   const selectThisNode = () => {
-    if (typeof getPos === "function") {
-      const pos = getPos();
-      if (typeof pos === "number") {
-        editor.commands.setNodeSelection(pos);
-      }
+    if (typeof pos === "number") {
+      editor.commands.setNodeSelection(pos);
     }
   };
 
@@ -76,42 +88,13 @@ export const ImageBlockView: React.FC<NodeViewProps> = ({
     }
   };
 
-  const startResize = (edge: ResizeEdge, e: React.MouseEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const rect = boxRef.current?.getBoundingClientRect();
-    const startX = e.clientX;
-    const startY = e.clientY;
-    const startW = rect?.width || width || 360;
-    const startH = rect?.height || 240;
-    const aspect = startH > 0 ? startW / startH : 1.5;
-
-    const onMove = (moveEvt: MouseEvent) => {
-      const dx = moveEvt.clientX - startX;
-      const dy = moveEvt.clientY - startY;
-      let delta = 0;
-      if (edge === "right") delta = dx;
-      else if (edge === "left") delta = -dx;
-      else if (edge === "bottom") delta = dy * aspect;
-      else if (edge === "top") delta = -dy * aspect;
-
-      const nextW = Math.max(80, Math.min(1200, Math.round(startW + delta)));
-      updateAttributes({ width: nextW });
-    };
-
-    const onUp = () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-  };
-
   if (missing) {
     return (
-      <NodeViewWrapper className={`my-2 flex w-full select-none ${ALIGN_FLEX[align]}`}>
-        <div className="flex max-w-xl flex-1 items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-[12.5px]">
+      <NodeViewWrapper as="span" className="inline-block max-w-full align-middle select-none">
+        <div
+          ref={boxRef}
+          className="flex max-w-xl items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-[12.5px]"
+        >
           <div className="flex min-w-0 items-center gap-2.5">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
             <div className="min-w-0">
@@ -132,7 +115,7 @@ export const ImageBlockView: React.FC<NodeViewProps> = ({
               type="button"
               onClick={deleteNode}
               className="rounded p-1 text-red-500 hover:bg-red-500/15"
-              title="Remove block"
+              title="Remove image"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -143,61 +126,52 @@ export const ImageBlockView: React.FC<NodeViewProps> = ({
   }
 
   return (
-    <NodeViewWrapper className={`my-2 flex w-full select-none ${ALIGN_FLEX[align]}`}>
+    <NodeViewWrapper
+      as="span"
+      className={`inline-block w-full align-middle select-none ${
+        isDraggingSelf ? "opacity-45" : ""
+      }`}
+    >
       <div
         ref={boxRef}
+        data-media-pos={typeof pos === "number" ? pos : undefined}
         onClick={selectThisNode}
-        className="group relative inline-block max-w-full rounded-md"
-        style={{ width: width ? `${width}px` : "auto" }}
+        className={`group relative overflow-hidden rounded-lg border transition-shadow ${
+          effectiveWidthPct || effectiveWidth ? "w-full" : "inline-block max-w-full"
+        } ${selected ? "ring-2 ring-[#0067c0] dark:ring-[#4cc2ff]" : ""}`}
+        style={{ borderColor: "var(--np-border)" }}
       >
         <img
           src={toAssetUrl(sourcePath)}
           alt={name}
+          onPointerDown={(e) => {
+            if (!editor.isEditable || typeof pos !== "number") return;
+            e.preventDefault();
+            startPointerMediaDrag(e, editor, pos, name);
+          }}
           onDoubleClick={() => setLightboxSrc({ src: sourcePath, name })}
           onError={() => setMissing(true)}
           draggable={false}
-          className="block max-h-[520px] max-w-full rounded-md object-contain"
-          style={{ width: width ? "100%" : "auto" }}
+          className={`block max-h-[520px] max-w-full object-contain ${
+            editor.isEditable ? "cursor-grab active:cursor-grabbing" : ""
+          } ${effectiveWidthPct || effectiveWidth ? "w-full" : ""}`}
         />
 
-        {/* Minimal icon-only hover controls */}
-        <div className="no-print absolute top-2 right-2 hidden items-center gap-0.5 rounded-md bg-black/65 p-1 text-white backdrop-blur-sm group-hover:flex">
-          <button
-            type="button"
-            title="Expand preview"
-            onClick={(e) => {
-              e.stopPropagation();
-              setLightboxSrc({ src: sourcePath, name });
-            }}
-            className="rounded p-1 hover:bg-white/20"
-          >
-            <Maximize2 className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Reveal in Explorer"
-            onClick={(e) => {
-              e.stopPropagation();
-              void api.revealInExplorer(sourcePath);
-            }}
-            className="rounded p-1 hover:bg-white/20"
-          >
-            <FolderOpen className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Remove image"
-            onClick={(e) => {
-              e.stopPropagation();
-              deleteNode();
-            }}
-            className="rounded p-1 text-red-300 hover:bg-red-500/30"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        {livePercent !== null && (
+          <div className="no-print pointer-events-none absolute bottom-2 left-2 z-20 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white">
+            {livePercent}%
+          </div>
+        )}
 
-        {/* 4-side resize handles (top, bottom, left, right) */}
+        <MediaHoverToolbar
+          editor={editor}
+          sourcePath={sourcePath}
+          label="image"
+          onExpand={() => setLightboxSrc({ src: sourcePath, name })}
+          onDelete={deleteNode}
+        />
+
+        {/* 4-side resize handles */}
         <div
           onMouseDown={(e) => startResize("top", e)}
           title="Drag to resize"

@@ -8,7 +8,8 @@ export type MediaAlign = "left" | "center" | "right";
 
 export const LocalImageNode = Node.create({
   name: "localImage",
-  group: "block",
+  group: "inline",
+  inline: true,
   atom: true,
   draggable: true,
 
@@ -17,27 +18,28 @@ export const LocalImageNode = Node.create({
       sourcePath: { default: "" },
       mode: { default: "reference" },
       width: { default: null },
+      widthPct: { default: null },
       name: { default: "" },
-      align: { default: "left" as MediaAlign },
     };
   },
 
   parseHTML() {
-    return [{ tag: 'div[data-type="local-image"]' }];
+    return [{ tag: 'span[data-type="local-image"], div[data-type="local-image"]' }];
   },
 
   renderHTML({ HTMLAttributes }) {
-    return ["div", mergeAttributes(HTMLAttributes, { "data-type": "local-image" })];
+    return ["span", mergeAttributes(HTMLAttributes, { "data-type": "local-image" })];
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(ImageBlockView);
+    return ReactNodeViewRenderer(ImageBlockView, { as: "span" });
   },
 });
 
 export const LocalVideoNode = Node.create({
   name: "localVideo",
-  group: "block",
+  group: "inline",
+  inline: true,
   atom: true,
   draggable: true,
 
@@ -46,27 +48,28 @@ export const LocalVideoNode = Node.create({
       sourcePath: { default: "" },
       mode: { default: "reference" },
       width: { default: 560 },
+      widthPct: { default: null },
       name: { default: "" },
-      align: { default: "left" as MediaAlign },
     };
   },
 
   parseHTML() {
-    return [{ tag: 'div[data-type="local-video"]' }];
+    return [{ tag: 'span[data-type="local-video"], div[data-type="local-video"]' }];
   },
 
   renderHTML({ HTMLAttributes }) {
-    return ["div", mergeAttributes(HTMLAttributes, { "data-type": "local-video" })];
+    return ["span", mergeAttributes(HTMLAttributes, { "data-type": "local-video" })];
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(VideoBlockView);
+    return ReactNodeViewRenderer(VideoBlockView, { as: "span" });
   },
 });
 
 export const LocalAudioNode = Node.create({
   name: "localAudio",
-  group: "block",
+  group: "inline",
+  inline: true,
   atom: true,
   draggable: true,
 
@@ -74,21 +77,21 @@ export const LocalAudioNode = Node.create({
     return {
       sourcePath: { default: "" },
       mode: { default: "reference" },
-      width: { default: 440 },
+      width: { default: 420 },
+      widthPct: { default: null },
       name: { default: "" },
-      align: { default: "left" as MediaAlign },
     };
   },
 
   parseHTML() {
-    return [{ tag: 'div[data-type="local-audio"]' }];
+    return [{ tag: 'span[data-type="local-audio"], div[data-type="local-audio"]' }];
   },
 
   renderHTML({ HTMLAttributes }) {
-    return ["div", mergeAttributes(HTMLAttributes, { "data-type": "local-audio" })];
+    return ["span", mergeAttributes(HTMLAttributes, { "data-type": "local-audio" })];
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(AudioBlockView);
+    return ReactNodeViewRenderer(AudioBlockView, { as: "span" });
   },
 });

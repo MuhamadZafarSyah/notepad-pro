@@ -87,9 +87,16 @@ body,
 }
 
 .winpad-editor {
+  position: relative;
   outline: none;
   min-height: 100%;
   line-height: 1.55;
+}
+
+.winpad-editor::after {
+  content: "";
+  display: table;
+  clear: both;
 }
 
 .winpad-editor > * {
@@ -670,6 +677,34 @@ body,
   outline: none;
 }
 
+.winpad-editor .ProseMirror-gapcursor {
+  display: none;
+  pointer-events: none;
+  position: relative;
+  height: 1.3em;
+}
+
+.winpad-editor .ProseMirror-gapcursor::after {
+  content: "";
+  display: block;
+  position: absolute;
+  top: 2px;
+  width: 2px;
+  height: 1.15em;
+  background-color: var(--np-accent);
+  animation: ProseMirror-cursor-blink 1.1s steps(2, start) infinite;
+}
+
+@keyframes ProseMirror-cursor-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+.winpad-editor.ProseMirror-focused .ProseMirror-gapcursor {
+  display: block;
+}
+
 .winpad-find-match {
   background-color: rgba(250, 204, 21, 0.35);
   border-radius: 2px;
@@ -750,6 +785,7 @@ body,
   .winpad-editor pre {
     max-width: 100% !important;
     break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   .no-print,
