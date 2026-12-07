@@ -1315,7 +1315,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           });
         }
 
-        if (typeof window.gsap === 'function') {
+        if (window.gsap && typeof window.gsap.timeline === 'function') {
           const gsap = window.gsap;
           const ScrollTrigger = window.ScrollTrigger;
           if (ScrollTrigger) {
@@ -1636,6 +1636,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 });
                 animateHeadingOnScroll(downloadH2, downloadCard);
               }
+
+              ScrollTrigger.refresh();
             }
           }
         } else if (lenis) {
