@@ -1,0 +1,1434 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notepad Pro v1.5.1 — The notepad you know. With everything it was missing.</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warning': '#f59e0b',
+        'on-warning': '#1a1a1a',
+        'success': '#10b981',
+        'on-success': '#0b1926',
+        'syntax-keyword': '#ff7b72',
+        'syntax-string': '#a5d6ff',
+        'syntax-function': '#d2a8ff',
+        'syntax-comment': '#8b949e',
+        'light-primary': '#0067c0',
+        'light-primary-hover': '#005a9e',
+        'light-on-primary': '#ffffff',
+        'light-page-bg': '#ffffff',
+        'light-surface': '#ffffff',
+        'light-surface-container-low': '#f9f9f9',
+        'light-surface-container': '#f3f3f3',
+        'light-on-surface': '#1a1a1a',
+        'light-on-surface-variant': '#5f5f5f',
+        'light-outline': '#e5e5e5',
+        'dark-primary': '#4cc2ff',
+        'dark-primary-hover': '#70ceff',
+        'dark-on-primary': '#0b1926',
+        'dark-page-bg': '#181818',
+        'dark-surface': '#272727',
+        'dark-surface-container-low': '#2c2c2c',
+        'dark-surface-container': '#202020',
+        'dark-on-surface': '#f3f3f3',
+        'dark-on-surface-variant': '#a8a8a8',
+        'dark-outline': '#383838',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '72px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'code': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-1.2px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.8px', fontWeight: '600' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'code-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .np-window-shadow {
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.06),
+        0 32px 80px -20px rgba(0, 0, 0, 0.65),
+        0 0 64px -24px rgba(76, 194, 255, 0.16);
+    }
+    html:not(.dark) .np-window-shadow {
+      box-shadow:
+        0 0 0 1px rgba(15, 23, 42, 0.05),
+        0 28px 68px -18px rgba(15, 23, 42, 0.14),
+        0 0 48px -20px rgba(0, 103, 192, 0.10);
+    }
+    .np-card-sheen {
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+    }
+    html:not(.dark) .np-card-sheen {
+      box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+    }
+    .np-pro-glow {
+      box-shadow:
+        inset 0 1px 0 0 rgba(76, 194, 255, 0.25),
+        0 20px 48px -20px rgba(76, 194, 255, 0.22);
+    }
+    html:not(.dark) .np-pro-glow {
+      box-shadow:
+        inset 0 1px 0 0 rgba(0, 103, 192, 0.15),
+        0 20px 48px -20px rgba(0, 103, 192, 0.14);
+    }
+    .np-hero-spotlight {
+      background: radial-gradient(ellipse 65% 45% at 50% 42%, rgba(76, 194, 255, 0.10), transparent 72%);
+    }
+    html:not(.dark) .np-hero-spotlight {
+      background: radial-gradient(ellipse 65% 45% at 50% 42%, rgba(0, 103, 192, 0.07), transparent 72%);
+    }
+  </style>
+  <link rel="stylesheet" href="https://unpkg.com/lenis@1.1.20/dist/lenis.css">
+  <script defer src="https://unpkg.com/lenis@1.1.20/dist/lenis.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
+</head>
+<body class="min-h-[1024px] bg-light-page-bg dark:bg-dark-page-bg text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary/20 dark:selection:bg-dark-primary/25" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Section 1: Sticky Top Navigation Bar -->
+  <header class="sticky top-0 z-40 w-full bg-light-page-bg/80 dark:bg-dark-page-bg/80 backdrop-blur-md border-b border-light-outline/80 dark:border-dark-outline/80">
+    <div class="max-w-6xl mx-auto px-gutter-md md:px-gutter-lg lg:px-gutter-xl min-h-[60px] flex items-center justify-between gap-gutter-md">
+      <!-- Left: Brand + Version Pill -->
+      <a href="#" class="flex items-center gap-gutter-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary rounded">
+        <span class="w-8 h-8 rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex items-center justify-center text-light-primary dark:text-dark-primary" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="13" y2="17"></line>
+          </svg>
+        </span>
+        <span class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="title-lg">Notepad Pro</span>
+        <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-code text-label-sm">
+          <span data-design-text-token="label-sm">v1.5.1</span>
+        </span>
+      </a>
+
+      <!-- Center: Desktop Anchor Links -->
+      <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-gutter-lg">
+        <a href="#features" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change" data-design-text-token="label-md">Features</a>
+        <a href="#shortcuts" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change" data-design-text-token="label-md">Shortcuts</a>
+        <a href="#formats" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change" data-design-text-token="label-md">Formats</a>
+        <a href="#pricing" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change" data-design-text-token="label-md">Pricing</a>
+      </nav>
+
+      <!-- Right: Theme Toggle, GitHub, Download CTA, Mobile Menu -->
+      <div class="flex items-center gap-gutter-sm">
+        <button id="theme-toggle-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle Light and Dark theme" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low hover:bg-light-surface-container dark:hover:bg-dark-surface border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+          <span id="theme-toggle-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">light_mode</span>
+        </button>
+
+        <a href="https://github.com/MuhamadZafarSyah/notepad-pro" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low hover:bg-light-surface-container dark:hover:bg-dark-surface border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-md transition-colors duration-state-change" data-design-text-token="label-md">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">code</span>
+          <span>GitHub</span>
+        </a>
+
+        <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases/latest" target="_blank" rel="noopener noreferrer" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="hidden sm:inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-2 rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md transition-colors duration-state-change ease-state-change active:scale-[0.98]">
+          <span data-design-text-token="label-md">Download</span>
+        </a>
+
+        <button id="mobile-menu-btn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-nav-drawer" class="md:hidden inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Dropdown Menu -->
+    <div id="mobile-nav-drawer" class="hidden md:hidden border-t border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low px-gutter-md py-gutter-md">
+      <nav aria-label="Mobile navigation" class="flex flex-col gap-gutter-sm">
+        <a href="#features" class="mobile-nav-link py-2 font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Features</a>
+        <a href="#shortcuts" class="mobile-nav-link py-2 font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Shortcuts</a>
+        <a href="#formats" class="mobile-nav-link py-2 font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Formats</a>
+        <a href="#pricing" class="mobile-nav-link py-2 font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Pricing</a>
+        <a href="https://github.com/MuhamadZafarSyah/notepad-pro" target="_blank" rel="noopener noreferrer" class="py-2 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">GitHub Repository</a>
+        <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases/latest" target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md">Download for Windows</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Section 2: Hero Section + Interactive App Window Preview (with React Bits Squares Background) -->
+    <section class="relative overflow-hidden pt-10 md:pt-14 pb-12 md:pb-16 px-gutter-md md:px-gutter-lg lg:px-gutter-xl">
+      <canvas id="reactbits-squares-bg" aria-hidden="true" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+      <div aria-hidden="true" class="np-hero-spotlight absolute inset-0 pointer-events-none"></div>
+      <div class="relative z-10 max-w-6xl mx-auto flex flex-col items-center text-center">
+        <!-- Frosted Release Pill -->
+        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-light-surface-container/85 dark:bg-dark-surface-container/85 border border-light-outline dark:border-dark-outline backdrop-blur-sm np-card-sheen">
+          <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+          <span class="font-code text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tracking-wide" data-design-text-token="label-sm">
+            v1.5.1 · Windows 10/11 (x64) · Tauri v2
+          </span>
+        </div>
+
+        <!-- Headline & Subheadline -->
+        <div class="max-w-3xl mt-4 flex flex-col items-center gap-gutter-sm">
+          <h1 class="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance tracking-tight" data-design-text-token="display-lg">
+            The notepad you know. <span class="text-light-on-surface dark:text-dark-on-surface/80">With everything it was missing.</span>
+          </h1>
+          <p class="font-body text-body-md md:text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-2xl text-pretty" data-design-text-token="body-lg">
+            Windows Notepad speed with screenshots, slash blocks, 45+ code modes, and local privacy.
+          </p>
+        </div>
+
+        <!-- Dual CTA + Micro Spec Strip -->
+        <div class="mt-6 flex flex-col items-center gap-gutter-sm">
+          <div class="flex flex-wrap items-center justify-center gap-gutter-sm">
+            <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases/latest" target="_blank" rel="noopener noreferrer" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md transition-all duration-state-change ease-state-change active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+              <span data-design-text-token="label-md">Download for Windows</span>
+            </a>
+
+            <a href="https://github.com/MuhamadZafarSyah/notepad-pro" target="_blank" rel="noopener noreferrer" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded bg-light-surface-container-low/90 dark:bg-dark-surface-container-low/90 hover:bg-light-surface-container dark:hover:bg-dark-surface border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-md backdrop-blur-sm transition-all duration-state-change ease-state-change active:scale-[0.98]">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">code</span>
+              <span data-design-text-token="label-md">View on GitHub</span>
+            </a>
+          </div>
+
+          <p class="font-code text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            ~12 MB installer · &lt;50ms cold start · Zero telemetry · MIT License
+          </p>
+        </div>
+
+        <!-- Interactive App Window Frame -->
+        <div class="w-full max-w-5xl mt-8 text-left rounded-lg border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface np-window-shadow overflow-hidden">
+          <!-- 1. Title Tab Bar -->
+          <div class="flex items-end justify-between gap-gutter-sm px-gutter-sm pt-1.5 bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline dark:border-dark-outline">
+            <div class="flex items-end gap-1 overflow-x-auto">
+              <button id="hero-sidebar-toggle" type="button" aria-label="Toggle sidebar groups" aria-expanded="true" title="Toggle Sidebar (Ctrl+\)" class="mb-1.5 mr-1 inline-flex items-center justify-center w-7 h-7 rounded hover:bg-light-surface dark:hover:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant transition-colors duration-state-change shrink-0">
+                <span class="material-symbols-outlined text-[17px]" aria-hidden="true">dock_to_right</span>
+              </button>
+
+              <!-- Interactive Tabs -->
+              <div role="tablist" aria-label="Interactive Notepad Pro tabs" class="flex items-end gap-1">
+                <button role="tab" id="hero-tab-launch" data-hero-tab="launch" aria-selected="true" aria-controls="hero-panel-launch" tabindex="0" class="hero-tab-btn inline-flex items-center gap-gutter-sm px-3.5 py-2 rounded-t bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border-t border-x border-light-outline dark:border-dark-outline font-label text-label-md whitespace-nowrap">
+                  <span class="material-symbols-outlined text-[15px] text-light-primary dark:text-dark-primary" aria-hidden="true">description</span>
+                  <span data-design-text-token="label-md">launch-notes.npro</span>
+                </button>
+
+                <button role="tab" id="hero-tab-code" data-hero-tab="code" aria-selected="false" aria-controls="hero-panel-code" tabindex="-1" class="hero-tab-btn inline-flex items-center gap-gutter-sm px-3.5 py-2 rounded-t text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface/60 dark:hover:bg-dark-surface/60 font-label text-label-md whitespace-nowrap transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-[15px]" aria-hidden="true">terminal</span>
+                  <span data-design-text-token="label-md">App.tsx</span>
+                </button>
+
+                <button role="tab" id="hero-tab-draft" data-hero-tab="draft" aria-selected="false" aria-controls="hero-panel-draft" tabindex="-1" class="hero-tab-btn inline-flex items-center gap-gutter-sm px-3.5 py-2 rounded-t text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface/60 dark:hover:bg-dark-surface/60 font-label text-label-md whitespace-nowrap transition-colors duration-state-change">
+                  <span data-design-text-token="label-md">Untitled</span>
+                  <span class="w-2 h-2 rounded-full bg-warning" aria-label="Unsaved draft"></span>
+                </button>
+              </div>
+
+              <span class="mb-1.5 ml-1 inline-flex items-center justify-center w-6 h-6 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
+                <span class="material-symbols-outlined text-[16px]">add</span>
+              </span>
+            </div>
+
+            <!-- Window Controls (Decorative) -->
+            <div class="hidden sm:flex items-center gap-3 pb-2 pr-2 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
+              <span class="material-symbols-outlined text-[15px]">minimize</span>
+              <span class="material-symbols-outlined text-[14px]">crop_square</span>
+              <span class="material-symbols-outlined text-[15px]">close</span>
+            </div>
+          </div>
+
+          <!-- 2. Classic Menu Bar -->
+          <div class="flex items-center justify-between px-gutter-md py-1.5 bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline dark:border-dark-outline">
+            <div class="flex items-center gap-gutter-md font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+              <span>File</span>
+              <span>Edit</span>
+              <span>Insert</span>
+              <span>View</span>
+            </div>
+            <div class="flex items-center gap-gutter-sm">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-success/15 border border-success/40 font-code text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                <span class="material-symbols-outlined text-[13px] text-success" aria-hidden="true">lock</span>
+                <span>Share</span>
+              </span>
+              <span class="material-symbols-outlined text-[17px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">settings</span>
+            </div>
+          </div>
+
+          <!-- 3. Editor Body: Collapsible Sidebar + Editor Canvas -->
+          <div class="flex flex-col md:flex-row min-h-[380px] bg-light-surface dark:bg-dark-surface">
+            <!-- Collapsible Sidebar Groups -->
+            <aside id="hero-sidebar-panel" class="w-full md:w-56 shrink-0 bg-light-surface-container-low dark:bg-dark-surface-container-low border-b md:border-b-0 md:border-r border-light-outline dark:border-dark-outline p-gutter-sm flex flex-col gap-gutter-sm">
+              <div class="flex items-center gap-1.5 px-2 py-1.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">search</span>
+                <span class="font-label text-label-md">Filter notes...</span>
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between px-2 py-1 font-code text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span>Work</span>
+                  <span>2</span>
+                </div>
+                <button type="button" data-sidebar-target="launch" class="sidebar-note-btn flex items-center justify-between px-2.5 py-1.5 rounded bg-light-surface-container dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-label-md text-left">
+                  <span class="truncate">launch-notes.npro</span>
+                  <span class="material-symbols-outlined text-[14px] text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true">push_pin</span>
+                </button>
+                <div class="px-2.5 py-1.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md">
+                  sprint-retro.npro
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between px-2 py-1 font-code text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span>Snippets</span>
+                  <span>2</span>
+                </div>
+                <button type="button" data-sidebar-target="code" class="sidebar-note-btn flex items-center justify-between px-2.5 py-1.5 rounded hover:bg-light-surface-container dark:hover:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md text-left transition-colors duration-state-change">
+                  <span>App.tsx</span>
+                </button>
+                <div class="px-2.5 py-1.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md">
+                  deploy.sql
+                </div>
+              </div>
+            </aside>
+
+            <!-- Editor Canvas Panels -->
+            <div class="flex-1 p-gutter-lg md:p-gutter-xl overflow-hidden">
+              <!-- Tab 1: launch-notes.npro -->
+              <div id="hero-panel-launch" role="tabpanel" aria-labelledby="hero-tab-launch" class="hero-tab-panel flex flex-col gap-gutter-md">
+                <div class="flex flex-col gap-1">
+                  <h2 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Release v1.5.1 — Launch Notes</h2>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-balance" data-design-text-token="body-md">
+                    Paste screenshots directly with <kbd class="px-1.5 py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-code text-label-sm">Ctrl+V</kbd> and resize to 50% or less to align side-by-side.
+                  </p>
+                </div>
+
+                <!-- Interactive Checklist -->
+                <div class="flex flex-col gap-1.5">
+                  <label class="inline-flex items-center gap-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface cursor-pointer">
+                    <input type="checkbox" checked class="rounded-sm border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container text-light-primary dark:text-dark-primary focus:ring-0">
+                    <span class="line-through text-light-on-surface-variant dark:text-dark-on-surface-variant">Verify Tauri v2 signed Windows installer (.exe / .msi)</span>
+                  </label>
+                  <label class="inline-flex items-center gap-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface cursor-pointer">
+                    <input type="checkbox" checked class="rounded-sm border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container text-light-primary dark:text-dark-primary focus:ring-0">
+                    <span class="line-through text-light-on-surface-variant dark:text-dark-on-surface-variant">Test AES-256-GCM encrypted npro://share/ links</span>
+                  </label>
+                  <label class="inline-flex items-center gap-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface cursor-pointer">
+                    <input type="checkbox" class="rounded-sm border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container text-light-primary dark:text-dark-primary focus:ring-0">
+                    <span>Publish v1.5.1 release notes to GitHub</span>
+                  </label>
+                </div>
+
+                <!-- 2 Side-by-Side Resized Media Cards (48% + 48%) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md pt-1">
+                  <figure class="relative rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low overflow-hidden">
+                    <img src="./assets/storage-flow.png" alt="Local SQLite and encrypted .npro architecture preview" class="w-full h-36 object-cover">
+                    <figcaption class="px-2.5 py-1.5 flex items-center justify-between border-t border-light-outline dark:border-dark-outline font-code text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      <span>storage-flow.png</span>
+                      <span class="text-light-primary dark:text-dark-primary">48%</span>
+                    </figcaption>
+                  </figure>
+
+                  <figure class="relative rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low overflow-hidden">
+                    <img src="./assets/workspace-ui.jpg" alt="Developer workspace layout preview" class="w-full h-36 object-cover">
+                    <figcaption class="px-2.5 py-1.5 flex items-center justify-between border-t border-light-outline dark:border-dark-outline font-code text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      <span>workspace-ui.png</span>
+                      <span class="text-light-primary dark:text-dark-primary">48%</span>
+                    </figcaption>
+                  </figure>
+                </div>
+              </div>
+
+              <!-- Tab 2: App.tsx (Syntax Highlighting) -->
+              <div id="hero-panel-code" role="tabpanel" aria-labelledby="hero-tab-code" class="hero-tab-panel hidden">
+                <div class="rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low p-gutter-md overflow-x-auto">
+                  <pre class="font-code text-code-sm leading-relaxed text-light-on-surface dark:text-dark-on-surface"><code><span class="text-syntax-comment">// Saved as pure plain text on disk (45+ languages via lowlight)</span>
+<span class="text-syntax-keyword">import</span> { invoke } <span class="text-syntax-keyword">from</span> <span class="text-syntax-string">&#34;@tauri-apps/api/core&#34;</span>;
+
+<span class="text-syntax-keyword">export async function</span> <span class="text-syntax-function">saveEncryptedShare</span>(noteId: <span class="text-syntax-function">string</span>) {
+  <span class="text-syntax-keyword">const</span> payload = <span class="text-syntax-keyword">await</span> <span class="text-syntax-function">invoke</span>(<span class="text-syntax-string">&#34;encrypt_aes_gcm&#34;</span>, {
+    noteId,
+    ttlHours: 24,
+  });
+  <span class="text-syntax-keyword">return</span> <span class="text-syntax-string">`npro://share/${payload}`</span>;
+}</code></pre>
+                </div>
+              </div>
+
+              <!-- Tab 3: Untitled ● (Persistent Draft + Slash Hint) -->
+              <div id="hero-panel-draft" role="tabpanel" aria-labelledby="hero-tab-draft" class="hero-tab-panel hidden flex flex-col gap-gutter-md">
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Type <span class="font-code text-light-primary dark:text-dark-primary">/</span> or paste an image (<kbd class="px-1.5 py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-code text-label-sm">Ctrl+V</kbd>)...
+                </p>
+                <div class="max-w-xs rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low p-1.5 flex flex-col gap-0.5">
+                  <div class="px-2.5 py-1.5 rounded bg-light-surface-container dark:bg-dark-surface flex items-center justify-between font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+                    <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" aria-hidden="true">title</span>Heading 1</span>
+                    <span class="font-code text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">#</span>
+                  </div>
+                  <div class="px-2.5 py-1.5 rounded flex items-center justify-between font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_box</span>Checklist</span>
+                    <span class="font-code text-label-sm">[]</span>
+                  </div>
+                  <div class="px-2.5 py-1.5 rounded flex items-center justify-between font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">code_blocks</span>Code Block</span>
+                    <span class="font-code text-label-sm">```</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Dynamic Bottom Status Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-gutter-sm px-gutter-md py-1.5 bg-light-surface-container dark:bg-dark-surface-container border-t border-light-outline dark:border-dark-outline font-code text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+            <span id="hero-status-left">Ln 14, Col 28 | 412 characters | 2 media</span>
+            <span id="hero-status-right">100% | Word Wrap | UTF-8 (NPRO)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Core Features Bento Grid (6 Cards, 12-Column) -->
+    <section id="features" class="py-12 md:py-16 px-gutter-md md:px-gutter-lg lg:px-gutter-xl border-t border-light-outline dark:border-dark-outline">
+      <div class="max-w-6xl mx-auto flex flex-col gap-gutter-xl">
+        <div class="max-w-2xl flex flex-col gap-gutter-xs">
+          <span class="font-code text-label-sm uppercase tracking-wider text-light-primary dark:text-dark-primary" data-design-text-token="label-sm">Capabilities</span>
+          <h2 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance tracking-tight" data-design-text-token="headline-lg">
+            Everything Windows Notepad was missing
+          </h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-stretch">
+          <!-- Card 1: Rich Media & Side-by-Side (Span 7) -->
+          <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="md:col-span-7 h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline np-card-sheen hover:border-light-primary/40 dark:hover:border-dark-primary/40 hover:-translate-y-0.5 transition-all duration-state-change">
+            <header class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Side-by-Side Rich Media</h3>
+                <span class="font-code text-label-sm text-light-primary dark:text-dark-primary">Ctrl+V</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+                Paste screenshots and resize ≤50% to align side-by-side.
+              </p>
+            </header>
+
+            <!-- Mini UI: Side-by-side media frames with resize handles -->
+            <div class="grid grid-cols-2 gap-gutter-sm p-gutter-sm rounded bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline">
+              <div class="relative p-2.5 rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-primary/60 dark:border-dark-primary/60 flex flex-col gap-2">
+                <div class="h-14 rounded-sm bg-light-surface-container-low dark:bg-dark-page-bg border border-light-outline dark:border-dark-outline flex items-center justify-center text-light-primary dark:text-dark-primary">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">image</span>
+                </div>
+                <div class="flex items-center justify-between font-code text-label-sm">
+                  <span class="text-light-on-surface dark:text-dark-on-surface">diagram.png</span>
+                  <span class="text-light-primary dark:text-dark-primary">48%</span>
+                </div>
+                <span class="absolute -bottom-1 -right-1 w-2 h-2 rounded-sm bg-light-primary dark:bg-dark-primary" aria-hidden="true"></span>
+              </div>
+              <div class="relative p-2.5 rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-2">
+                <div class="h-14 rounded-sm bg-light-surface-container-low dark:bg-dark-page-bg border border-light-outline dark:border-dark-outline flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">play_circle</span>
+                </div>
+                <div class="flex items-center justify-between font-code text-label-sm">
+                  <span class="text-light-on-surface dark:text-dark-on-surface">demo.mp4</span>
+                  <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">48%</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 2: Type / for Rich Blocks (Span 5) -->
+          <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="md:col-span-5 h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline np-card-sheen hover:border-light-primary/40 dark:hover:border-dark-primary/40 hover:-translate-y-0.5 transition-all duration-state-change">
+            <header class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Slash Blocks</h3>
+                <span class="font-code text-label-sm text-light-primary dark:text-dark-primary">/</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+                Headings, checklists, tables, and code from the keyboard.
+              </p>
+            </header>
+
+            <!-- Mini UI: Floating slash menu popover -->
+            <div class="rounded bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline p-1.5 flex flex-col gap-0.5 font-label text-label-md">
+              <div class="px-2.5 py-1.5 rounded bg-light-surface-container dark:bg-dark-surface-container flex items-center justify-between text-light-on-surface dark:text-dark-on-surface">
+                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[15px] text-light-primary dark:text-dark-primary" aria-hidden="true">title</span>Heading 1–6</span>
+                <span class="font-code text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">#</span>
+              </div>
+              <div class="px-2.5 py-1.5 rounded flex items-center justify-between text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[15px]" aria-hidden="true">check_box</span>Checklist</span>
+                <span class="font-code text-label-sm">[]</span>
+              </div>
+              <div class="px-2.5 py-1.5 rounded flex items-center justify-between text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[15px]" aria-hidden="true">table_chart</span>Table</span>
+                <span class="font-code text-label-sm">|</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 3: Developer-Ready Code Mode (Span 5) -->
+          <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="md:col-span-5 h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline np-card-sheen hover:border-light-primary/40 dark:hover:border-dark-primary/40 hover:-translate-y-0.5 transition-all duration-state-change">
+            <header class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">45+ Code Languages</h3>
+                <span class="font-code text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">lowlight</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+                Syntax highlighting in-editor; saved as pure plain text.
+              </p>
+            </header>
+
+            <!-- Mini UI: Syntax highlighted snippet -->
+            <div class="rounded bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline p-3 font-code text-label-sm leading-relaxed overflow-x-auto">
+              <div><span class="text-syntax-keyword">fn</span> <span class="text-syntax-function">open_note</span>(path: <span class="text-syntax-string">&amp;str</span>) -&gt; Result&lt;()&gt; {</div>
+              <div class="pl-4 text-syntax-comment">// Saved as pure UTF-8 plain text</div>
+              <div>}</div>
+            </div>
+          </article>
+
+          <!-- Card 4: Sidebar Groups & Persistent Drafts (Span 7) -->
+          <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="md:col-span-7 h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline np-card-sheen hover:border-light-primary/40 dark:hover:border-dark-primary/40 hover:-translate-y-0.5 transition-all duration-state-change">
+            <header class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Sidebar Groups &amp; Drafts</h3>
+                <span class="font-code text-label-sm text-light-primary dark:text-dark-primary">Ctrl+\</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+                Group notes cleanly. Unsaved tabs survive every restart.
+              </p>
+            </header>
+
+            <!-- Mini UI: Group tree + restored draft tab -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm p-gutter-sm rounded bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline font-code text-label-sm">
+              <div class="flex flex-col gap-1 px-2 py-1.5 rounded bg-light-surface-container dark:bg-dark-surface-container">
+                <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Work /</span>
+                <span class="pl-2 text-light-on-surface dark:text-dark-on-surface">launch-notes.npro</span>
+              </div>
+              <div class="flex items-center justify-between px-3 py-2 rounded bg-light-surface-container dark:bg-dark-surface-container">
+                <span class="inline-flex items-center gap-2 text-light-on-surface dark:text-dark-on-surface">
+                  <span class="w-2 h-2 rounded-full bg-warning" aria-hidden="true"></span>
+                  <span>Untitled</span>
+                </span>
+                <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Restored</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 5: Local-First & Zero-Knowledge Encrypted Share (Span 7) -->
+          <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="md:col-span-7 h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline np-card-sheen hover:border-light-primary/40 dark:hover:border-dark-primary/40 hover:-translate-y-0.5 transition-all duration-state-change">
+            <header class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Zero-Knowledge Share</h3>
+                <span class="inline-flex items-center gap-1 font-code text-label-sm text-success">AES-256-GCM</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+                On-device encrypted npro:// links, plus HTML &amp; PDF export.
+              </p>
+            </header>
+
+            <!-- Mini UI: Share link + TTL strip -->
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm p-2.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline font-code text-label-sm">
+              <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">npro://share/v1#k=9xF2mQ...</span>
+              <div class="flex items-center gap-1">
+                <span class="px-2 py-0.5 rounded bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">1h</span>
+                <span class="px-2 py-0.5 rounded bg-success/15 border border-success/40 text-light-on-surface dark:text-dark-on-surface">24h</span>
+                <span class="px-2 py-0.5 rounded bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">7d</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 6: Flexible Search & Replace Across Tabs (Span 5) -->
+          <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="md:col-span-5 h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline np-card-sheen hover:border-light-primary/40 dark:hover:border-dark-primary/40 hover:-translate-y-0.5 transition-all duration-state-change">
+            <header class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Search &amp; Replace</h3>
+                <span class="font-code text-label-sm text-light-primary dark:text-dark-primary">Ctrl+F / H</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+                Instant match highlights across every open tab.
+              </p>
+            </header>
+
+            <!-- Mini UI: Find & Replace Bar -->
+            <div class="flex items-center justify-between px-3 py-2 rounded bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline font-code text-label-sm">
+              <span class="text-light-on-surface dark:text-dark-on-surface">encrypt</span>
+              <span class="text-light-primary dark:text-dark-primary tabular-nums">3 / 7</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Familiar Shortcuts & File Formats (2 Columns) -->
+    <section id="shortcuts" class="py-12 md:py-16 px-gutter-md md:px-gutter-lg lg:px-gutter-xl border-t border-light-outline dark:border-dark-outline">
+      <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-gutter-xl items-start">
+        <!-- Left Column: Interactive Filterable Shortcuts -->
+        <div class="flex flex-col gap-gutter-md">
+          <h2 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-lg">Familiar Shortcuts</h2>
+
+          <!-- Category Filter Pills -->
+          <div class="flex flex-wrap items-center gap-gutter-xs" role="group" aria-label="Shortcut categories">
+            <button type="button" data-shortcut-filter="all" class="shortcut-filter-btn px-3 py-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md transition-colors duration-state-change">All</button>
+            <button type="button" data-shortcut-filter="navigation" class="shortcut-filter-btn px-3 py-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md transition-colors duration-state-change">Navigation</button>
+            <button type="button" data-shortcut-filter="editing" class="shortcut-filter-btn px-3 py-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md transition-colors duration-state-change">Editing</button>
+            <button type="button" data-shortcut-filter="view" class="shortcut-filter-btn px-3 py-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md transition-colors duration-state-change">View</button>
+          </div>
+
+          <!-- Shortcut List (7 essential shortcuts) -->
+          <div id="shortcut-grid" class="divide-y divide-light-outline dark:divide-dark-outline border-y border-light-outline dark:border-dark-outline">
+            <div data-shortcut-cat="navigation" class="shortcut-item flex items-center justify-between py-2.5">
+              <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">New / Close tab</span>
+              <kbd class="px-2 py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-b-2 border-light-outline dark:border-dark-outline font-code text-label-sm">Ctrl+T / W</kbd>
+            </div>
+            <div data-shortcut-cat="navigation" class="shortcut-item flex items-center justify-between py-2.5">
+              <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Jump to tab</span>
+              <kbd class="px-2 py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-b-2 border-light-outline dark:border-dark-outline font-code text-label-sm">Ctrl+1…9</kbd>
+            </div>
+            <div data-shortcut-cat="editing" class="shortcut-item flex items-center justify-between py-2.5">
+              <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Find / Replace</span>
+              <kbd class="px-2 py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-b-2 border-light-outline dark:border-dark-outline font-code text-label-sm">Ctrl+F / H</kbd>
+            </div>
+            <div data-shortcut-cat="editing" class="shortcut-item flex items-center justify-between py-2.5">
+              <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Block menu</span>
+              <kbd class="px-2 py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-b-2 border-light-outline dark:border-dark-outline font-code text-label-sm">/</kbd>
+            </div>
+            <div data-shortcut-cat="editing" class="shortcut-item flex items-center justify-between py-2.5">
+              <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Paste screenshot</span>
+              <kbd class="px-2 py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-b-2 border-light-outline dark:border-dark-outline font-code text-label-sm">Ctrl+V</kbd>
+            </div>
+            <div data-shortcut-cat="view" class="shortcut-item flex items-center justify-between py-2.5">
+              <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Toggle sidebar</span>
+              <kbd class="px-2 py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-b-2 border-light-outline dark:border-dark-outline font-code text-label-sm">Ctrl+\</kbd>
+            </div>
+            <div data-shortcut-cat="view" class="shortcut-item flex items-center justify-between py-2.5">
+              <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Zoom</span>
+              <kbd class="px-2 py-0.5 rounded-sm bg-light-surface-container dark:bg-dark-surface-container border border-b-2 border-light-outline dark:border-dark-outline font-code text-label-sm">Ctrl +/-/0</kbd>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Clean File Formats Table -->
+        <div id="formats" class="flex flex-col gap-gutter-md">
+          <h2 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-lg">File Formats</h2>
+
+          <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full overflow-x-auto rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline dark:border-dark-outline">
+                <tr>
+                  <th scope="col" class="px-gutter-md py-3 text-light-on-surface dark:text-dark-on-surface font-label text-label-md">
+                    <span data-design-text-token="label-md">Format</span>
+                  </th>
+                  <th scope="col" class="px-gutter-md py-3 text-light-on-surface dark:text-dark-on-surface font-label text-label-md">
+                    <span data-design-text-token="label-md">On Disk</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-outline dark:divide-dark-outline">
+                <tr>
+                  <td class="px-gutter-md py-3.5 align-top whitespace-nowrap">
+                    <span class="font-code text-label-sm text-light-primary dark:text-dark-primary" data-design-text-token="label-sm">.npro (.wpnote)</span>
+                  </td>
+                  <td class="px-gutter-md py-3.5">
+                    <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Rich text &amp; local media document.</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-3.5 align-top whitespace-nowrap">
+                    <span class="font-code text-label-sm text-light-primary dark:text-dark-primary" data-design-text-token="label-sm">.txt, .md</span>
+                  </td>
+                  <td class="px-gutter-md py-3.5">
+                    <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Plain text; auto-upgrades on media.</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-3.5 align-top whitespace-nowrap">
+                    <span class="font-code text-label-sm text-light-primary dark:text-dark-primary" data-design-text-token="label-sm">45+ Code Files</span>
+                  </td>
+                  <td class="px-gutter-md py-3.5">
+                    <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Syntax highlighted; saved as plain text.</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: Why Tauri v2 + Local-First (Asymmetric Editorial Split) -->
+    <section class="py-12 md:py-16 px-gutter-md md:px-gutter-lg lg:px-gutter-xl border-t border-light-outline dark:border-dark-outline">
+      <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+        <div class="lg:col-span-4 flex flex-col gap-gutter-xs">
+          <span class="font-code text-label-sm uppercase tracking-wider text-light-primary dark:text-dark-primary" data-design-text-token="label-sm">Architecture</span>
+          <h2 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance tracking-tight" data-design-text-token="headline-lg">Native speed. Local ownership.</h2>
+        </div>
+
+        <div class="lg:col-span-8 divide-y divide-light-outline dark:divide-dark-outline border-y border-light-outline dark:border-dark-outline">
+          <div class="py-gutter-md grid grid-cols-1 sm:grid-cols-12 gap-gutter-sm sm:gap-gutter-md items-center">
+            <span class="sm:col-span-4 font-code text-label-sm text-light-primary dark:text-dark-primary" data-design-text-token="label-sm">WebView2 + Rust</span>
+            <div class="sm:col-span-8 flex flex-col gap-0.5">
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Tiny &amp; Instant</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+                Native Windows WebView2 + Rust backend. Zero Chromium bloat.
+              </p>
+            </div>
+          </div>
+
+          <div class="py-gutter-md grid grid-cols-1 sm:grid-cols-12 gap-gutter-sm sm:gap-gutter-md items-center">
+            <span class="sm:col-span-4 font-code text-label-sm text-light-primary dark:text-dark-primary" data-design-text-token="label-sm">SQLite + .npro</span>
+            <div class="sm:col-span-8 flex flex-col gap-0.5">
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">100% Local-First</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+                Stored on your disk. No account or login required.
+              </p>
+            </div>
+          </div>
+
+          <div class="py-gutter-md grid grid-cols-1 sm:grid-cols-12 gap-gutter-sm sm:gap-gutter-md items-center">
+            <span class="sm:col-span-4 font-code text-label-sm text-light-primary dark:text-dark-primary" data-design-text-token="label-sm">Signed Artifacts</span>
+            <div class="sm:col-span-8 flex flex-col gap-0.5">
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Signed In-App Updates</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+                Cryptographically signed updates installed from Settings.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5B: Pricing Plans & Comparison -->
+    <section id="pricing" class="py-12 md:py-16 px-gutter-md md:px-gutter-lg lg:px-gutter-xl border-t border-light-outline dark:border-dark-outline">
+      <div class="max-w-6xl mx-auto flex flex-col gap-gutter-xl">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-code text-label-sm uppercase tracking-wider text-light-primary dark:text-dark-primary" data-design-text-token="label-sm">Pricing</span>
+            <h2 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tracking-tight" data-design-text-token="headline-lg">Simple, transparent pricing</h2>
+            <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+              Free and open source for personal local use. Upgrade only for AI, cloud relay &amp; team tooling.
+            </p>
+          </div>
+
+          <!-- Billing Cycle Toggle -->
+          <div class="inline-flex items-center p-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline self-start sm:self-auto np-card-sheen" role="group" aria-label="Billing interval">
+            <button type="button" id="billing-monthly-btn" class="billing-toggle-btn px-3 py-1 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md transition-colors duration-state-change">Monthly</button>
+            <button type="button" id="billing-yearly-btn" class="billing-toggle-btn px-3 py-1 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md transition-colors duration-state-change">Yearly (-20%)</button>
+          </div>
+        </div>
+
+        <!-- 3 Pricing Tier Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+          <!-- Tier 1: Personal -->
+          <article class="h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline np-card-sheen hover:border-light-primary/40 dark:hover:border-dark-primary/40 hover:-translate-y-0.5 transition-all duration-state-change">
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Personal</h3>
+                <span class="font-code text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">MIT License</span>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="headline-lg">$0</span>
+                <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">/ forever</span>
+              </div>
+              <ul class="flex flex-col gap-2 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-success" aria-hidden="true">check</span>Unlimited local .npro &amp; .txt notes</li>
+                <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-success" aria-hidden="true">check</span>45+ code languages &amp; slash blocks</li>
+                <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-success" aria-hidden="true">check</span>URL-encoded npro://share links</li>
+              </ul>
+            </div>
+            <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases/latest" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-light-surface dark:bg-dark-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-md transition-colors duration-state-change">Download Free</a>
+          </article>
+
+          <!-- Tier 2: Pro (Highlighted) -->
+          <article class="h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-md bg-gradient-to-b from-light-primary/[0.04] via-light-surface to-light-surface dark:from-dark-primary/[0.07] dark:via-dark-surface dark:to-dark-surface border-2 border-light-primary dark:border-dark-primary np-pro-glow hover:-translate-y-0.5 transition-all duration-state-change">
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Pro</h3>
+                <span class="px-2.5 py-0.5 rounded-full bg-light-primary/15 dark:bg-dark-primary/15 font-code text-label-sm text-light-primary dark:text-dark-primary">Recommended</span>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span id="price-pro-amount" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="headline-lg">$4</span>
+                <span id="price-pro-period" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">/ month</span>
+              </div>
+              <ul class="flex flex-col gap-2 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" aria-hidden="true">check</span>Everything in Personal</li>
+                <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" aria-hidden="true">auto_awesome</span>AI Assistant (summarize, rewrite &amp; code)</li>
+                <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" aria-hidden="true">check</span>Encrypted media relay (30-day TTL)</li>
+                <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" aria-hidden="true">check</span>Automated S3 / WebDAV backup</li>
+              </ul>
+            </div>
+            <a href="#download" class="inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md transition-colors duration-state-change">Get Notepad Pro</a>
+          </article>
+
+          <!-- Tier 3: Team -->
+          <article class="h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline np-card-sheen hover:border-light-primary/40 dark:hover:border-dark-primary/40 hover:-translate-y-0.5 transition-all duration-state-change">
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Team</h3>
+                <span class="font-code text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Per seat</span>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span id="price-team-amount" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="headline-lg">$9</span>
+                <span id="price-team-period" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">/ month</span>
+              </div>
+              <ul class="flex flex-col gap-2 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-success" aria-hidden="true">check</span>Everything in Pro</li>
+                <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-success" aria-hidden="true">check</span>Shared team snippet groups</li>
+                <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-success" aria-hidden="true">check</span>Signed .msi enterprise deployment</li>
+              </ul>
+            </div>
+            <a href="https://github.com/MuhamadZafarSyah/notepad-pro/issues" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-light-surface dark:bg-dark-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-md transition-colors duration-state-change">Contact for Teams</a>
+          </article>
+        </div>
+
+        <!-- Compact Comparison Matrix -->
+        <div class="w-full overflow-x-auto rounded-md border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline dark:border-dark-outline">
+              <tr>
+                <th scope="col" class="px-gutter-md py-3 font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Capability</th>
+                <th scope="col" class="px-gutter-md py-3 font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Personal</th>
+                <th scope="col" class="px-gutter-md py-3 font-label text-label-md text-light-primary dark:text-dark-primary">Pro</th>
+                <th scope="col" class="px-gutter-md py-3 font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Team</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-light-outline dark:divide-dark-outline font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <tr>
+                <td class="px-gutter-md py-3 text-light-on-surface dark:text-dark-on-surface">Local SQLite + .npro storage</td>
+                <td class="px-gutter-md py-3"><span class="material-symbols-outlined text-[18px] text-success" aria-label="Included">check</span></td>
+                <td class="px-gutter-md py-3"><span class="material-symbols-outlined text-[18px] text-success" aria-label="Included">check</span></td>
+                <td class="px-gutter-md py-3"><span class="material-symbols-outlined text-[18px] text-success" aria-label="Included">check</span></td>
+              </tr>
+              <tr>
+                <td class="px-gutter-md py-3 text-light-on-surface dark:text-dark-on-surface">45+ code languages &amp; slash blocks</td>
+                <td class="px-gutter-md py-3"><span class="material-symbols-outlined text-[18px] text-success" aria-label="Included">check</span></td>
+                <td class="px-gutter-md py-3"><span class="material-symbols-outlined text-[18px] text-success" aria-label="Included">check</span></td>
+                <td class="px-gutter-md py-3"><span class="material-symbols-outlined text-[18px] text-success" aria-label="Included">check</span></td>
+              </tr>
+              <tr>
+                <td class="px-gutter-md py-3 text-light-on-surface dark:text-dark-on-surface">AES-256-GCM media share TTL</td>
+                <td class="px-gutter-md py-3 font-code text-label-sm">URL only</td>
+                <td class="px-gutter-md py-3 font-code text-label-sm text-light-primary dark:text-dark-primary">Up to 30d</td>
+                <td class="px-gutter-md py-3 font-code text-label-sm">Custom</td>
+              </tr>
+              <tr>
+                <td class="px-gutter-md py-3 text-light-on-surface dark:text-dark-on-surface">Automated S3 / WebDAV backup</td>
+                <td class="px-gutter-md py-3"><span class="material-symbols-outlined text-[18px]" aria-label="Not included">remove</span></td>
+                <td class="px-gutter-md py-3"><span class="material-symbols-outlined text-[18px] text-success" aria-label="Included">check</span></td>
+                <td class="px-gutter-md py-3"><span class="material-symbols-outlined text-[18px] text-success" aria-label="Included">check</span></td>
+              </tr>
+              <tr>
+                <td class="px-gutter-md py-3 text-light-on-surface dark:text-dark-on-surface">AI Assistant (summarize, rewrite &amp; code)</td>
+                <td class="px-gutter-md py-3"><span class="material-symbols-outlined text-[18px]" aria-label="Not included">remove</span></td>
+                <td class="px-gutter-md py-3"><span class="material-symbols-outlined text-[18px] text-success" aria-label="Included">check</span></td>
+                <td class="px-gutter-md py-3"><span class="material-symbols-outlined text-[18px] text-success" aria-label="Included">check</span></td>
+              </tr>
+              <tr>
+                <td class="px-gutter-md py-3 text-light-on-surface dark:text-dark-on-surface">Signed .msi enterprise deploy</td>
+                <td class="px-gutter-md py-3"><span class="material-symbols-outlined text-[18px]" aria-label="Not included">remove</span></td>
+                <td class="px-gutter-md py-3"><span class="material-symbols-outlined text-[18px]" aria-label="Not included">remove</span></td>
+                <td class="px-gutter-md py-3"><span class="material-symbols-outlined text-[18px] text-success" aria-label="Included">check</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 6: Bottom CTA -->
+    <section id="download" class="py-12 md:py-16 px-gutter-md md:px-gutter-lg lg:px-gutter-xl border-t border-light-outline dark:border-dark-outline">
+      <div class="max-w-6xl mx-auto">
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="flex flex-col md:flex-row md:items-center justify-between gap-gutter-lg p-gutter-xl rounded-md bg-gradient-to-br from-light-surface-container-low via-light-surface-container-low to-light-primary/[0.04] dark:from-dark-surface-container-low dark:via-dark-surface-container-low dark:to-dark-primary/[0.06] border border-light-outline dark:border-dark-outline np-card-sheen">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tracking-tight" data-design-text-token="headline-lg">Write fast. Keep everything local.</h2>
+            <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+              Windows 10 / 11 (x64) · Installer .exe / .msi · Open Source
+            </p>
+          </div>
+          <footer class="flex flex-wrap items-center gap-gutter-sm">
+            <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases/latest" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md transition-colors duration-state-change ease-state-change active:scale-[0.98]" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+              <span>Download Notepad Pro v1.5.1</span>
+            </a>
+            <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-gutter-md py-3 rounded bg-light-surface dark:bg-dark-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-md transition-colors duration-state-change" data-design-text-token="label-md">
+              Release Notes on GitHub
+            </a>
+          </footer>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- Minimal Footer -->
+  <footer class="border-t border-light-outline dark:border-dark-outline py-gutter-xl px-gutter-md md:px-gutter-lg lg:px-gutter-xl">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Notepad Pro</span>
+        <span class="font-code text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">v1.5.1</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-gutter-lg font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <a href="https://github.com/MuhamadZafarSyah/notepad-pro" target="_blank" rel="noopener noreferrer" class="hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">GitHub Repository</a>
+        <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases" target="_blank" rel="noopener noreferrer" class="hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">Releases</a>
+        <a href="https://github.com/MuhamadZafarSyah/notepad-pro/issues" target="_blank" rel="noopener noreferrer" class="hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">Report Issue</a>
+        <span>Made by Muhamad Zafar Syah</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Vanilla JS Interactivity -->
+  <script>
+    (function () {
+      const htmlEl = document.documentElement;
+      const themeBtn = document.getElementById('theme-toggle-btn');
+      const themeIcon = document.getElementById('theme-toggle-icon');
+
+      function applyTheme(isDark) {
+        if (isDark) {
+          htmlEl.classList.add('dark');
+          if (themeIcon) themeIcon.textContent = 'light_mode';
+        } else {
+          htmlEl.classList.remove('dark');
+          if (themeIcon) themeIcon.textContent = 'dark_mode';
+        }
+      }
+
+      try {
+        const saved = localStorage.getItem('notepad-pro-theme');
+        if (saved === 'light') applyTheme(false);
+        else applyTheme(true);
+      } catch (e) {
+        applyTheme(true);
+      }
+
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function () {
+          const nextDark = !htmlEl.classList.contains('dark');
+          applyTheme(nextDark);
+          try {
+            localStorage.setItem('notepad-pro-theme', nextDark ? 'dark' : 'light');
+          } catch (e) {}
+        });
+      }
+
+      // Mobile menu toggle
+      const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+      const mobileDrawer = document.getElementById('mobile-nav-drawer');
+      if (mobileMenuBtn && mobileDrawer) {
+        mobileMenuBtn.addEventListener('click', function () {
+          const isHidden = mobileDrawer.classList.contains('hidden');
+          mobileDrawer.classList.toggle('hidden', !isHidden);
+          mobileMenuBtn.setAttribute('aria-expanded', String(isHidden));
+        });
+        document.querySelectorAll('.mobile-nav-link').forEach(function (link) {
+          link.addEventListener('click', function () {
+            mobileDrawer.classList.add('hidden');
+            mobileMenuBtn.setAttribute('aria-expanded', 'false');
+          });
+        });
+      }
+
+      // Hero Tab Switcher
+      const statusMap = {
+        launch: {
+          left: 'Ln 14, Col 28 | 412 characters | 2 media',
+          right: '100% | Word Wrap | UTF-8 (NPRO)'
+        },
+        code: {
+          left: 'Ln 9, Col 18 | 318 characters',
+          right: '100% | Word Wrap | UTF-8 (TSX)'
+        },
+        draft: {
+          left: 'Ln 1, Col 1 | 0 characters | Unsaved draft',
+          right: '100% | Word Wrap | UTF-8 (NPRO)'
+        }
+      };
+
+      const tabBtns = document.querySelectorAll('.hero-tab-btn');
+      const tabPanels = document.querySelectorAll('.hero-tab-panel');
+      const statusLeft = document.getElementById('hero-status-left');
+      const statusRight = document.getElementById('hero-status-right');
+
+      function activateHeroTab(key) {
+        tabBtns.forEach(function (btn) {
+          const active = btn.getAttribute('data-hero-tab') === key;
+          btn.setAttribute('aria-selected', String(active));
+          btn.setAttribute('tabindex', active ? '0' : '-1');
+          if (active) {
+            btn.classList.add('bg-light-surface', 'dark:bg-dark-surface', 'text-light-on-surface', 'dark:text-dark-on-surface', 'border-t', 'border-x', 'border-light-outline', 'dark:border-dark-outline');
+            btn.classList.remove('text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+          } else {
+            btn.classList.remove('bg-light-surface', 'dark:bg-dark-surface', 'text-light-on-surface', 'dark:text-dark-on-surface', 'border-t', 'border-x', 'border-light-outline', 'dark:border-dark-outline');
+            btn.classList.add('text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+          }
+        });
+
+        tabPanels.forEach(function (panel) {
+          const isMatch = panel.id === 'hero-panel-' + key;
+          panel.classList.toggle('hidden', !isMatch);
+          if (isMatch && window.gsap && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+            window.gsap.fromTo(
+              panel,
+              { opacity: 0, y: 8 },
+              { opacity: 1, y: 0, duration: 0.24, ease: 'power2.out', clearProps: 'transform,opacity' }
+            );
+          }
+        });
+
+        if (statusMap[key] && statusLeft && statusRight) {
+          statusLeft.textContent = statusMap[key].left;
+          statusRight.textContent = statusMap[key].right;
+        }
+      }
+
+      tabBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activateHeroTab(btn.getAttribute('data-hero-tab'));
+        });
+      });
+
+      document.querySelectorAll('.sidebar-note-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activateHeroTab(btn.getAttribute('data-sidebar-target'));
+        });
+      });
+
+      // Hero Sidebar Toggle
+      const sidebarToggleBtn = document.getElementById('hero-sidebar-toggle');
+      const sidebarPanel = document.getElementById('hero-sidebar-panel');
+      if (sidebarToggleBtn && sidebarPanel) {
+        sidebarToggleBtn.addEventListener('click', function () {
+          const isHidden = sidebarPanel.classList.contains('hidden');
+          sidebarPanel.classList.toggle('hidden', !isHidden);
+          sidebarToggleBtn.setAttribute('aria-expanded', String(isHidden));
+        });
+      }
+
+      // Shortcut Category Filter
+      const filterBtns = document.querySelectorAll('.shortcut-filter-btn');
+      const shortcutItems = document.querySelectorAll('.shortcut-item');
+      filterBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const cat = btn.getAttribute('data-shortcut-filter');
+          filterBtns.forEach(function (b) {
+            const selected = b === btn;
+            if (selected) {
+              b.classList.add('bg-light-primary', 'dark:bg-dark-primary', 'text-light-on-primary', 'dark:text-dark-on-primary');
+              b.classList.remove('bg-light-surface-container', 'dark:bg-dark-surface-container', 'border', 'border-light-outline', 'dark:border-dark-outline', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+            } else {
+              b.classList.remove('bg-light-primary', 'dark:bg-dark-primary', 'text-light-on-primary', 'dark:text-dark-on-primary');
+              b.classList.add('bg-light-surface-container', 'dark:bg-dark-surface-container', 'border', 'border-light-outline', 'dark:border-dark-outline', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+            }
+          });
+          shortcutItems.forEach(function (item) {
+            const match = cat === 'all' || item.getAttribute('data-shortcut-cat') === cat;
+            item.classList.toggle('hidden', !match);
+          });
+          if (window.gsap && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+            const visibleShortcuts = Array.from(shortcutItems).filter(function (el) {
+              return !el.classList.contains('hidden');
+            });
+            window.gsap.fromTo(
+              visibleShortcuts,
+              { opacity: 0, y: 6 },
+              { opacity: 1, y: 0, duration: 0.22, stagger: 0.025, ease: 'power2.out', clearProps: 'transform,opacity' }
+            );
+          }
+        });
+      });
+
+      // Pricing Billing Toggle
+      const monthlyBtn = document.getElementById('billing-monthly-btn');
+      const yearlyBtn = document.getElementById('billing-yearly-btn');
+      const proAmount = document.getElementById('price-pro-amount');
+      const proPeriod = document.getElementById('price-pro-period');
+      const teamAmount = document.getElementById('price-team-amount');
+      const teamPeriod = document.getElementById('price-team-period');
+
+      function setBilling(isYearly) {
+        if (!monthlyBtn || !yearlyBtn) return;
+        if (isYearly) {
+          yearlyBtn.classList.add('bg-light-primary', 'dark:bg-dark-primary', 'text-light-on-primary', 'dark:text-dark-on-primary');
+          yearlyBtn.classList.remove('text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+          monthlyBtn.classList.remove('bg-light-primary', 'dark:bg-dark-primary', 'text-light-on-primary', 'dark:text-dark-on-primary');
+          monthlyBtn.classList.add('text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+          if (proAmount) proAmount.textContent = '$39';
+          if (proPeriod) proPeriod.textContent = '/ year';
+          if (teamAmount) teamAmount.textContent = '$86';
+          if (teamPeriod) teamPeriod.textContent = '/ seat / year';
+        } else {
+          monthlyBtn.classList.add('bg-light-primary', 'dark:bg-dark-primary', 'text-light-on-primary', 'dark:text-dark-on-primary');
+          monthlyBtn.classList.remove('text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+          yearlyBtn.classList.remove('bg-light-primary', 'dark:bg-dark-primary', 'text-light-on-primary', 'dark:text-dark-on-primary');
+          yearlyBtn.classList.add('text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+          if (proAmount) proAmount.textContent = '$4';
+          if (proPeriod) proPeriod.textContent = '/ month';
+          if (teamAmount) teamAmount.textContent = '$9';
+          if (teamPeriod) teamPeriod.textContent = '/ month';
+        }
+        if (window.gsap && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+          window.gsap.fromTo(
+            [proAmount, teamAmount].filter(Boolean),
+            { opacity: 0, y: -6 },
+            { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out', clearProps: 'transform,opacity' }
+          );
+        }
+      }
+
+      if (monthlyBtn && yearlyBtn) {
+        monthlyBtn.addEventListener('click', function () { setBilling(false); });
+        yearlyBtn.addEventListener('click', function () { setBilling(true); });
+      }
+
+      // React Bits "Squares" Canvas Background
+      const canvas = document.getElementById('reactbits-squares-bg');
+      if (canvas && canvas.getContext) {
+        const ctx = canvas.getContext('2d');
+        const squareSize = 44;
+        const speed = 0.35;
+        let offsetX = 0;
+        let offsetY = 0;
+        let hoveredCell = null;
+        const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        function resizeCanvas() {
+          const parent = canvas.parentElement;
+          if (!parent) return;
+          canvas.width = parent.clientWidth;
+          canvas.height = parent.clientHeight;
+        }
+
+        function drawSquares() {
+          if (!ctx) return;
+          const w = canvas.width;
+          const h = canvas.height;
+          ctx.clearRect(0, 0, w, h);
+
+          const isDark = htmlEl.classList.contains('dark');
+          const strokeColor = isDark ? 'rgba(255, 255, 255, 0.055)' : 'rgba(0, 0, 0, 0.045)';
+          const hoverFill = isDark ? 'rgba(76, 194, 255, 0.10)' : 'rgba(0, 103, 192, 0.07)';
+          const bgFadeStart = isDark ? 'rgba(24, 24, 24, 0)' : 'rgba(255, 255, 255, 0)';
+          const bgFade = isDark ? '#181818' : '#ffffff';
+
+          const startX = Math.floor(offsetX / squareSize) * squareSize;
+          const startY = Math.floor(offsetY / squareSize) * squareSize;
+
+          for (let x = startX; x < w + squareSize; x += squareSize) {
+            for (let y = startY; y < h + squareSize; y += squareSize) {
+              const drawX = x - (offsetX % squareSize);
+              const drawY = y - (offsetY % squareSize);
+              if (hoveredCell && Math.floor((x - startX) / squareSize) === hoveredCell.x && Math.floor((y - startY) / squareSize) === hoveredCell.y) {
+                ctx.fillStyle = hoverFill;
+                ctx.fillRect(drawX, drawY, squareSize, squareSize);
+              }
+              ctx.strokeStyle = strokeColor;
+              ctx.lineWidth = 1;
+              ctx.strokeRect(drawX, drawY, squareSize, squareSize);
+            }
+          }
+
+          const gradient = ctx.createRadialGradient(w / 2, h * 0.35, 0, w / 2, h * 0.4, Math.max(w, h) * 0.62);
+          gradient.addColorStop(0, bgFadeStart);
+          gradient.addColorStop(1, bgFade);
+          ctx.fillStyle = gradient;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        function tick() {
+          if (!reducedMotion) {
+            offsetX = (offsetX + speed) % squareSize;
+            offsetY = (offsetY + speed) % squareSize;
+          }
+          drawSquares();
+          if (!reducedMotion) {
+            requestAnimationFrame(tick);
+          }
+        }
+
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        const heroSection = canvas.parentElement;
+        if (heroSection) {
+          heroSection.addEventListener('mousemove', function (e) {
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left;
+            const my = e.clientY - rect.top;
+            hoveredCell = {
+              x: Math.floor((mx + (offsetX % squareSize)) / squareSize),
+              y: Math.floor((my + (offsetY % squareSize)) / squareSize)
+            };
+          });
+          heroSection.addEventListener('mouseleave', function () {
+            hoveredCell = null;
+          });
+        }
+        tick();
+      }
+
+      // Lenis Smooth Scroll + GSAP ScrollTrigger SaaS Motion
+      function initSmoothAndGsap() {
+        const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (prefersReducedMotion) return;
+
+        let lenis = window.__lenis || null;
+        if (!lenis && typeof window.Lenis === 'function') {
+          lenis = new window.Lenis({
+            duration: 1.15,
+            easing: function (t) { return Math.min(1, 1.001 - Math.pow(2, -10 * t)); },
+            smoothWheel: true,
+            touchMultiplier: 1.5,
+          });
+          window.__lenis = lenis;
+
+          document.querySelectorAll('a[href^="#"]').forEach(function (anchor) {
+            anchor.addEventListener('click', function (e) {
+              const href = anchor.getAttribute('href');
+              if (!href) return;
+              if (href === '#') {
+                e.preventDefault();
+                lenis.scrollTo(0);
+                return;
+              }
+              const target = document.querySelector(href);
+              if (target) {
+                e.preventDefault();
+                lenis.scrollTo(target, { offset: -64 });
+              }
+            });
+          });
+        }
+
+        if (typeof window.gsap === 'function') {
+          const gsap = window.gsap;
+          const ScrollTrigger = window.ScrollTrigger;
+          if (ScrollTrigger) {
+            gsap.registerPlugin(ScrollTrigger);
+            if (lenis) {
+              lenis.on('scroll', ScrollTrigger.update);
+              gsap.ticker.add(function (time) {
+                lenis.raf(time * 1000);
+              });
+              gsap.ticker.lagSmoothing(0);
+            }
+          } else if (lenis) {
+            const lenisRaf = function (time) {
+              lenis.raf(time);
+              requestAnimationFrame(lenisRaf);
+            };
+            requestAnimationFrame(lenisRaf);
+          }
+
+          if (!window.__gsapInitialized) {
+            window.__gsapInitialized = true;
+
+            // 1. Hero above-the-fold entrance timeline
+            const heroSection = document.querySelector('main > section');
+            const heroContainer = heroSection ? heroSection.querySelector('.max-w-6xl') : null;
+            if (heroContainer) {
+              const heroChildren = Array.from(heroContainer.children);
+              const heroWindow = heroChildren.find(function (el) {
+                return el.classList.contains('np-window-shadow');
+              });
+              const heroCopy = heroChildren.filter(function (el) {
+                return el !== heroWindow;
+              });
+
+              const heroTl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+              if (heroCopy.length) {
+                heroTl.from(heroCopy, {
+                  y: 18,
+                  opacity: 0,
+                  duration: 0.55,
+                  stagger: 0.08,
+                  clearProps: 'transform,opacity',
+                });
+              }
+              if (heroWindow) {
+                heroTl.from(
+                  heroWindow,
+                  {
+                    y: 28,
+                    scale: 0.985,
+                    opacity: 0,
+                    duration: 0.72,
+                    clearProps: 'transform,opacity',
+                  },
+                  '-=0.25'
+                );
+              }
+            }
+
+            if (ScrollTrigger) {
+              // 2. Features section header & 6 bento cards
+              const featuresHeading = document.querySelector('#features .max-w-2xl');
+              const featureCards = gsap.utils.toArray('#features article');
+              if (featuresHeading) {
+                gsap.from(featuresHeading, {
+                  y: 20,
+                  opacity: 0,
+                  duration: 0.55,
+                  ease: 'power2.out',
+                  clearProps: 'transform,opacity',
+                  scrollTrigger: { trigger: '#features', start: 'top 84%', once: true },
+                });
+              }
+              if (featureCards.length) {
+                gsap.from(featureCards, {
+                  y: 24,
+                  opacity: 0,
+                  duration: 0.55,
+                  stagger: 0.075,
+                  ease: 'power2.out',
+                  clearProps: 'transform,opacity',
+                  scrollTrigger: { trigger: '#features .grid', start: 'top 84%', once: true },
+                });
+              }
+
+              // 3. Shortcuts & File Formats section
+              const shortcutRows = gsap.utils.toArray('#shortcuts .shortcut-item');
+              const formatsCol = document.querySelector('#formats');
+              if (shortcutRows.length) {
+                gsap.from(shortcutRows, {
+                  y: 14,
+                  opacity: 0,
+                  duration: 0.42,
+                  stagger: 0.05,
+                  ease: 'power2.out',
+                  clearProps: 'transform,opacity',
+                  scrollTrigger: { trigger: '#shortcut-grid', start: 'top 86%', once: true },
+                });
+              }
+              if (formatsCol) {
+                gsap.from(formatsCol, {
+                  y: 22,
+                  opacity: 0,
+                  duration: 0.55,
+                  ease: 'power2.out',
+                  clearProps: 'transform,opacity',
+                  scrollTrigger: { trigger: '#formats', start: 'top 85%', once: true },
+                });
+              }
+
+              // 4. Architecture rows
+              const archSection = document.querySelector('#shortcuts + section');
+              const archRows = archSection ? gsap.utils.toArray(archSection.querySelectorAll('.divide-y > div')) : [];
+              if (archRows.length) {
+                gsap.from(archRows, {
+                  x: -16,
+                  opacity: 0,
+                  duration: 0.5,
+                  stagger: 0.09,
+                  ease: 'power2.out',
+                  clearProps: 'transform,opacity',
+                  scrollTrigger: { trigger: archSection, start: 'top 82%', once: true },
+                });
+              }
+
+              // 5. Pricing tiers & comparison matrix
+              const pricingCards = gsap.utils.toArray('#pricing article');
+              const pricingTable = document.querySelector('#pricing table');
+              if (pricingCards.length) {
+                gsap.from(pricingCards, {
+                  y: 24,
+                  scale: 0.98,
+                  opacity: 0,
+                  duration: 0.55,
+                  stagger: 0.09,
+                  ease: 'power2.out',
+                  clearProps: 'transform,opacity',
+                  scrollTrigger: { trigger: '#pricing .grid', start: 'top 84%', once: true },
+                });
+              }
+              if (pricingTable) {
+                gsap.from(pricingTable.parentElement, {
+                  y: 20,
+                  opacity: 0,
+                  duration: 0.55,
+                  ease: 'power2.out',
+                  clearProps: 'transform,opacity',
+                  scrollTrigger: { trigger: pricingTable.parentElement, start: 'top 88%', once: true },
+                });
+              }
+
+              // 6. Final Download CTA banner
+              const downloadCard = document.querySelector('#download article');
+              if (downloadCard) {
+                gsap.from(downloadCard, {
+                  y: 22,
+                  opacity: 0,
+                  duration: 0.6,
+                  ease: 'power2.out',
+                  clearProps: 'transform,opacity',
+                  scrollTrigger: { trigger: '#download', start: 'top 86%', once: true },
+                });
+              }
+            }
+          }
+        } else if (lenis) {
+          const lenisRafOnly = function (time) {
+            lenis.raf(time);
+            requestAnimationFrame(lenisRafOnly);
+          };
+          requestAnimationFrame(lenisRafOnly);
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        window.addEventListener('DOMContentLoaded', initSmoothAndGsap);
+      } else {
+        initSmoothAndGsap();
+      }
+    })();
+  </script>
+
+
+</body></html>
