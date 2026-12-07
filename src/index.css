@@ -705,34 +705,6 @@ body,
   display: block;
 }
 
-.np-media-row-content > [data-node-view-content-react],
-.np-column-list-content > [data-node-view-content-react] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.85rem;
-  align-items: flex-start;
-  width: 100%;
-}
-
-.np-media-row-content > [data-node-view-content-react] {
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.np-media-row-content > [data-node-view-content-react] > .react-renderer,
-.np-column-list-content > [data-node-view-content-react] > .react-renderer {
-  flex: 1 1 220px;
-  min-width: 0;
-}
-
-.np-column-content > [data-node-view-content-react] > :first-child {
-  margin-top: 0;
-}
-
-.np-column-content > [data-node-view-content-react] > :last-child {
-  margin-bottom: 0;
-}
-
 .winpad-find-match {
   background-color: rgba(250, 204, 21, 0.35);
   border-radius: 2px;
@@ -810,9 +782,7 @@ body,
   .winpad-editor video,
   .winpad-editor table,
   .winpad-editor blockquote,
-  .winpad-editor pre,
-  .np-media-row-content,
-  .np-column-list-content {
+  .winpad-editor pre {
     max-width: 100% !important;
     break-inside: avoid;
     page-break-inside: avoid;

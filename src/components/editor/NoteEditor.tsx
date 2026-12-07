@@ -20,34 +20,23 @@ import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { Copy, FilePlus2, Lock } from "lucide-react";
 import {
-  ColumnListNode,
-  ColumnNode,
   LocalAudioNode,
   LocalImageNode,
   LocalVideoNode,
-  MediaRowNode,
 } from "./mediaExtensions";
 import {
   buildMediaNodeSpec,
-  getMediaContext,
-  insertMediaBesideNode,
-  insertMediaSpecs,
-  insertMediaSpecsAt,
-  insertMediaSpecsInColumn,
+  insertInlineMediaSpecs,
   isMediaNodeName,
   mediaTypeFromPath,
-  moveMediaInRow,
-  moveMediaStepVertical,
-  type MediaNodeTypeName,
+  normalizeMediaDocJson,
 } from "./mediaLayoutUtils";
 import {
-  detectEditorDropTarget,
-  getFloatSnapGuides,
-  getMediaDropTarget,
-  setMediaDropTarget,
+  detectInlineDropCaret,
+  getInlineDropCaret,
+  setInlineDropCaret,
   subscribeMediaDrag,
-  type FloatSnapGuides,
-  type MediaDropTarget,
+  type InlineDropCaret,
 } from "./mediaDragState";
 import { WinPadCodeBlock } from "./codeBlockExtension";
 import { BlockFocusExtension } from "./blockFocusExtension";
@@ -63,7 +52,6 @@ import {
   api,
   docJsonToPlainText,
   EMPTY_DOC_JSON,
-  fileNameFromPath,
 } from "../../lib/tauriApi";
 import { isNotepadProShareLink } from "../../lib/shareNote";
 import {
@@ -76,67 +64,24 @@ import { useAppStore } from "../../stores/useAppStore";
 import { FindBar } from "../FindBar";
 
 const DocDropLineIndicator: React.FC = () => {
-  const [target, setTarget] = useState<MediaDropTarget | null>(() => getMediaDropTarget());
-  const [guides, setGuides] = useState<FloatSnapGuides>(() => getFloatSnapGuides());
+  const [caret, setCaret] = useState<InlineDropCaret | null>(() => getInlineDropCaret());
 
   useEffect(() => {
-    return subscribeMediaDrag(() => {
-      setTarget(getMediaDropTarget());
-      setGuides(getFloatSnapGuides());
-    });
+    return subscribeMediaDrag(() => setCaret(getInlineDropCaret()));
   }, []);
 
+  if (!caret) return null;
+
   return (
-    <>
-      {target?.kind === "docLine" && (
-        <div
-          className="pointer-events-none fixed z-50 h-0.5 rounded-full"
-          style={{
-            left: target.rect.left,
-            top: target.rect.top,
-            width: target.rect.width,
-            backgroundColor: "var(--np-accent)",
-          }}
-        >
-          <div
-            className="absolute -top-1 -left-1 h-2.5 w-2.5 rounded-full"
-            style={{ backgroundColor: "var(--np-accent)" }}
-          />
-        </div>
-      )}
-
-      {target?.kind === "docColumn" && (
-        <div
-          className="pointer-events-none fixed z-50 w-1 rounded-full shadow-sm"
-          style={{
-            left: target.rect.left,
-            top: target.rect.top,
-            height: target.rect.height,
-            backgroundColor: "var(--np-accent)",
-          }}
-        />
-      )}
-
-      {guides.vGuideX !== null && (
-        <div
-          className="pointer-events-none fixed top-0 bottom-0 z-40 w-px border-l border-dashed"
-          style={{
-            left: guides.vGuideX,
-            borderColor: "var(--np-accent)",
-          }}
-        />
-      )}
-
-      {guides.hGuideY !== null && (
-        <div
-          className="pointer-events-none fixed right-0 left-0 z-40 h-px border-t border-dashed"
-          style={{
-            top: guides.hGuideY,
-            borderColor: "var(--np-accent)",
-          }}
-        />
-      )}
-    </>
+    <div
+      className="pointer-events-none fixed z-50 w-0.5 rounded-full shadow-sm"
+      style={{
+        left: caret.rect.left,
+        top: caret.rect.top,
+        height: caret.rect.height,
+        backgroundColor: "var(--np-accent)",
+      }}
+    />
   );
 };
 
@@ -336,63 +281,19 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
     const insertImagePath = useCallback(
       async (ed: Editor, filePath: string, mode: "reference" | "managed") => {
         await api.allowAssetPath(filePath).catch(() => {});
-        ed.chain()
-          .focus()
-          .insertContent([
-            {
-              type: "localImage",
-              attrs: {
-                sourcePath: filePath,
-                mode,
-                name: fileNameFromPath(filePath),
-                align: "left",
-              },
-            },
-            { type: "paragraph" },
-          ])
-          .run();
+        insertInlineMediaSpecs(ed, [buildMediaNodeSpec(filePath, "localImage", mode)]);
       },
       []
     );
 
     const insertVideoPath = useCallback(async (ed: Editor, filePath: string) => {
       await api.allowAssetPath(filePath).catch(() => {});
-      ed.chain()
-        .focus()
-        .insertContent([
-          {
-            type: "localVideo",
-            attrs: {
-              sourcePath: filePath,
-              mode: "reference",
-              width: 560,
-              name: fileNameFromPath(filePath),
-              align: "left",
-            },
-          },
-          { type: "paragraph" },
-        ])
-        .run();
+      insertInlineMediaSpecs(ed, [buildMediaNodeSpec(filePath, "localVideo")]);
     }, []);
 
     const insertAudioPath = useCallback(async (ed: Editor, filePath: string) => {
       await api.allowAssetPath(filePath).catch(() => {});
-      ed.chain()
-        .focus()
-        .insertContent([
-          {
-            type: "localAudio",
-            attrs: {
-              sourcePath: filePath,
-              mode: "reference",
-              width: 440,
-              name: fileNameFromPath(filePath),
-              align: "left",
-            },
-          },
-          { type: "paragraph" },
-        ])
-        .run();
+      insertInlineMediaSpecs(ed, [buildMediaNodeSpec(filePath, "localAudio")]);
     }, []);
 
     const handleClipboardImagePaste = useCallback(
@@ -463,90 +364,46 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         }),
         BlockFocusExtension,
         FindHighlightExtension,
-        ColumnNode,
-        ColumnListNode,
-        MediaRowNode,
         LocalImageNode,
         LocalVideoNode,
         LocalAudioNode,
       ],
-      content: activeNote
-        ? JSON.parse(activeNote.contentJson || EMPTY_DOC_JSON)
-        : JSON.parse(EMPTY_DOC_JSON),
+      content: normalizeMediaDocJson(
+        activeNote
+          ? JSON.parse(activeNote.contentJson || EMPTY_DOC_JSON)
+          : JSON.parse(EMPTY_DOC_JSON)
+      ),
       editorProps: {
         attributes: {
           class: "winpad-editor",
         },
         handleKeyDown: (view, event) => {
-          // Alt + Arrow keys: reposition or nudge selected media card cleanly without mouse
+          // Pressing Enter when an inline media node is selected pushes it down cleanly (like MS Word)
           if (
-            event.altKey &&
+            event.key === "Enter" &&
+            !event.shiftKey &&
             view.state.selection instanceof NodeSelection &&
-            isMediaNodeName(view.state.selection.node.type.name) &&
-            editor
+            isMediaNodeName(view.state.selection.node.type.name)
           ) {
-            const selNode = view.state.selection.node;
-            const pos = view.state.selection.from;
-            const ctx = getMediaContext(editor, pos);
-            const isFloat = !ctx.inRow && selNode.attrs.layout === "float";
-            const step = event.shiftKey ? 4 : 16;
+            event.preventDefault();
+            const selPos = view.state.selection.from;
+            const $pos = view.state.doc.resolve(selPos);
+            const tr = view.state.tr;
 
-            if (event.key === "ArrowLeft") {
-              event.preventDefault();
-              if (ctx.inRow) {
-                moveMediaInRow(editor, pos, "left");
-              } else if (isFloat) {
-                const tr = view.state.tr.setNodeMarkup(pos, undefined, {
-                  ...selNode.attrs,
-                  floatX: Math.max(-160, Number(selNode.attrs.floatX ?? 0) - step),
-                });
-                tr.setSelection(NodeSelection.create(tr.doc, pos));
-                view.dispatch(tr);
+            if (selPos > $pos.start()) {
+              tr.split(selPos);
+              tr.setSelection(NodeSelection.create(tr.doc, selPos + 2));
+            } else {
+              const pType = view.state.schema.nodes.paragraph;
+              if (pType) {
+                const emptyP = pType.create();
+                const blockPos = $pos.before();
+                tr.insert(blockPos, emptyP);
+                tr.setSelection(NodeSelection.create(tr.doc, selPos + emptyP.nodeSize));
               }
-              return true;
             }
-            if (event.key === "ArrowRight") {
-              event.preventDefault();
-              if (ctx.inRow) {
-                moveMediaInRow(editor, pos, "right");
-              } else if (isFloat) {
-                const tr = view.state.tr.setNodeMarkup(pos, undefined, {
-                  ...selNode.attrs,
-                  floatX: Number(selNode.attrs.floatX ?? 0) + step,
-                });
-                tr.setSelection(NodeSelection.create(tr.doc, pos));
-                view.dispatch(tr);
-              }
-              return true;
-            }
-            if (event.key === "ArrowUp") {
-              event.preventDefault();
-              if (isFloat) {
-                const tr = view.state.tr.setNodeMarkup(pos, undefined, {
-                  ...selNode.attrs,
-                  floatY: Math.max(-240, Number(selNode.attrs.floatY ?? 0) - step),
-                });
-                tr.setSelection(NodeSelection.create(tr.doc, pos));
-                view.dispatch(tr);
-              } else {
-                moveMediaStepVertical(editor, pos, "up");
-              }
-              return true;
-            }
-            if (event.key === "ArrowDown") {
-              event.preventDefault();
-              if (isFloat) {
-                const tr = view.state.tr.setNodeMarkup(pos, undefined, {
-                  ...selNode.attrs,
-                  floatY: Number(selNode.attrs.floatY ?? 0) + step,
-                });
-                tr.setSelection(NodeSelection.create(tr.doc, pos));
-                view.dispatch(tr);
-              } else {
-                moveMediaStepVertical(editor, pos, "down");
-              }
-              return true;
-            }
+            view.dispatch(tr.scrollIntoView());
+            return true;
           }
 
           // Delete entire table when all cells are highlighted with CellSelection and user presses Backspace/Delete
@@ -694,7 +551,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
     const createIsolatedEditorState = useCallback((ed: Editor, contentJson: string) => {
       let docNode;
       try {
-        const parsed = JSON.parse(contentJson || EMPTY_DOC_JSON);
+        const parsed = normalizeMediaDocJson(JSON.parse(contentJson || EMPTY_DOC_JSON));
         docNode = ed.schema.nodeFromJSON(parsed);
       } catch {
         docNode = ed.schema.nodeFromJSON(JSON.parse(EMPTY_DOC_JSON));
@@ -837,27 +694,24 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             const pos = event.payload.position;
             const dpr = window.devicePixelRatio || 1;
             const target = pos
-              ? detectEditorDropTarget(editor, pos.x / dpr, pos.y / dpr)
+              ? detectInlineDropCaret(editor, pos.x / dpr, pos.y / dpr)
               : null;
-            setMediaDropTarget(target);
+            setInlineDropCaret(target);
             setDragHover(!target);
           } else if (event.payload.type === "leave") {
             setDragHover(false);
-            setMediaDropTarget(null);
+            setInlineDropCaret(null);
           } else if (event.payload.type === "drop") {
             const pos = event.payload.position;
             const dpr = window.devicePixelRatio || 1;
             const dropTarget = pos
-              ? detectEditorDropTarget(editor, pos.x / dpr, pos.y / dpr)
+              ? detectInlineDropCaret(editor, pos.x / dpr, pos.y / dpr)
               : null;
             setDragHover(false);
-            setMediaDropTarget(null);
+            setInlineDropCaret(null);
 
             const uniquePaths = Array.from(new Set(event.payload.paths));
-            const mediaSpecs: Array<{
-              type: MediaNodeTypeName;
-              attrs: Record<string, unknown>;
-            }> = [];
+            const mediaSpecs = [];
 
             for (const p of uniquePaths) {
               const kind = mediaTypeFromPath(p);
@@ -874,34 +728,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             }
 
             if (mediaSpecs.length > 0) {
-              if (
-                dropTarget?.kind === "media" &&
-                (dropTarget.side === "left" || dropTarget.side === "right")
-              ) {
-                let anchor = dropTarget.targetPos;
-                for (const spec of mediaSpecs) {
-                  insertMediaBesideNode(editor, anchor, spec, dropTarget.side);
-                  if (dropTarget.side === "right") {
-                    const rowNode = editor.state.doc.nodeAt(anchor);
-                    if (rowNode?.type.name === "mediaRow") {
-                      anchor += 1 + rowNode.child(0).nodeSize;
-                    } else if (rowNode) {
-                      anchor += 1 + rowNode.nodeSize;
-                    }
-                  }
-                }
-              } else if (dropTarget?.kind === "docColumn") {
-                insertMediaSpecsInColumn(
-                  editor,
-                  mediaSpecs,
-                  dropTarget.targetPos,
-                  dropTarget.side
-                );
-              } else if (dropTarget?.kind === "docLine") {
-                insertMediaSpecsAt(editor, mediaSpecs, dropTarget.insertPos);
-              } else {
-                insertMediaSpecs(editor, mediaSpecs);
-              }
+              insertInlineMediaSpecs(editor, mediaSpecs, dropTarget?.insertPos);
             }
           }
         })
@@ -929,7 +756,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
 
     const insertMediaFromPicker = useCallback(
       async (
-        kind: MediaNodeTypeName,
+        kind: "localImage" | "localVideo" | "localAudio",
         filterName: string,
         extensions: string[],
         codeHint: string
@@ -945,13 +772,12 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         });
         if (!picked) return;
         const list = Array.isArray(picked) ? picked : [picked];
-        const specs: Array<{ type: MediaNodeTypeName; attrs: Record<string, unknown> }> =
-          [];
+        const specs = [];
         for (const p of list) {
           await api.allowAssetPath(p).catch(() => {});
           specs.push(buildMediaNodeSpec(p, kind));
         }
-        insertMediaSpecs(editor, specs);
+        insertInlineMediaSpecs(editor, specs);
       },
       [editor, showToast]
     );

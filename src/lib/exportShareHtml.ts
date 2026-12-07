@@ -189,17 +189,14 @@ async function renderNodeHtml(
       const srcPath = typeof node.attrs?.sourcePath === "string" ? node.attrs.sourcePath : "";
       const name = typeof node.attrs?.name === "string" ? node.attrs.name : "Image";
       const width = Number(node.attrs?.width ?? 0);
+      const widthPct = Number(node.attrs?.widthPct ?? 0);
       const rowFlex = Number(node.attrs?.rowFlex ?? 0);
       const layout = typeof node.attrs?.layout === "string" ? node.attrs.layout : "block";
       const floatX = Number(node.attrs?.floatX ?? 0);
       const floatY = Number(node.attrs?.floatY ?? 0);
-      const mediaAlign = typeof node.attrs?.align === "string" ? node.attrs.align : "left";
       const dataUrl = srcPath ? imageDataMap.get(srcPath) : undefined;
-      const justify =
-        mediaAlign === "center" ? "center" : mediaAlign === "right" ? "flex-end" : "flex-start";
       const flexStyle = rowFlex > 0 ? `flex:${rowFlex} 1 200px;` : "";
       if (dataUrl) {
-        const widthStyle = width > 0 ? `width:${Math.round(width)}px;max-width:100%;` : "max-width:100%;";
         if (layout === "wrapLeft" || layout === "wrapRight") {
           const side = layout === "wrapLeft" ? "left" : "right";
           const margin = layout === "wrapLeft" ? "4px 16px 10px 0" : "4px 0 10px 16px";
@@ -219,11 +216,17 @@ async function renderNodeHtml(
             floatY
           )}px;width:${floatWidth};max-width:100%;border-radius:10px;height:auto;box-shadow:0 8px 24px rgba(0,0,0,0.22);" /></div>`;
         }
-        return `<div class="media-row" style="justify-content:${justify};${flexStyle}"><img src="${dataUrl}" alt="${escapeHtml(
+        const inlineWidthStyle =
+          widthPct > 0
+            ? `width:calc(${Math.round(widthPct)}% - 6px);`
+            : width > 0
+            ? `width:${Math.round(width)}px;`
+            : "";
+        return `<span class="media-inline" style="display:inline-block;vertical-align:middle;margin:4px 6px 4px 0;max-width:100%;${inlineWidthStyle}${flexStyle}"><img src="${dataUrl}" alt="${escapeHtml(
           name
-        )}" style="${widthStyle}" /></div>`;
+        )}" style="width:${widthPct > 0 || width > 0 ? "100%" : "auto"};max-width:100%;border-radius:8px;height:auto;display:block;" /></span>`;
       }
-      return `<div class="media-missing" style="${flexStyle}">Image not embedded: ${escapeHtml(name)}</div>`;
+      return `<span class="media-missing" style="display:inline-block;${flexStyle}">Image not embedded: ${escapeHtml(name)}</span>`;
     }
     case "localVideo":
     case "localAudio": {

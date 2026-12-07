@@ -108,7 +108,7 @@ export function stripLocalMediaForUrl(node: ShareDocNode): {
 } {
   let strippedCount = 0;
 
-  const transform = (n: ShareDocNode): ShareDocNode => {
+  const transform = (n: ShareDocNode, inInlineParent = false): ShareDocNode => {
     if (n.type === "localImage" || n.type === "localVideo" || n.type === "localAudio") {
       strippedCount += 1;
       const kindLabel =
@@ -121,27 +121,26 @@ export function stripLocalMediaForUrl(node: ShareDocNode): {
         typeof n.attrs?.name === "string" && n.attrs.name
           ? n.attrs.name
           : kindLabel;
-      return {
-        type: "paragraph",
-        content: [
-          {
-            type: "text",
-            marks: [{ type: "italic" }],
-            text: `[${kindLabel}: ${fileName}, omitted from link. Use Export HTML to include images.]`,
-          },
-        ],
+      const placeholderText: ShareDocNode = {
+        type: "text",
+        marks: [{ type: "italic" }],
+        text: `[${kindLabel}: ${fileName}, omitted from link. Use Export HTML to include images.]`,
       };
+      return inInlineParent
+        ? placeholderText
+        : { type: "paragraph", content: [placeholderText] };
     }
 
     if (!n.content) return n;
+    const childInInline = n.type === "paragraph" || n.type === "heading";
     const nextChildren: ShareDocNode[] = [];
     for (const child of n.content) {
       if (child.type === "mediaRow") {
         for (const item of child.content ?? []) {
-          nextChildren.push(transform(item));
+          nextChildren.push(transform(item, false));
         }
       } else {
-        nextChildren.push(transform(child));
+        nextChildren.push(transform(child, childInInline));
       }
     }
     return {
@@ -151,7 +150,7 @@ export function stripLocalMediaForUrl(node: ShareDocNode): {
   };
 
   return {
-    node: transform(node),
+    node: transform(node, false),
     strippedCount,
   };
 }

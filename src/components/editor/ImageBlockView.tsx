@@ -4,23 +4,13 @@ import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { AlertTriangle, RefreshCw, Trash2 } from "lucide-react";
 import { api, fileNameFromPath, toAssetUrl } from "../../lib/tauriApi";
 import { useAppStore } from "../../stores/useAppStore";
-import type { MediaAlign, MediaLayoutMode } from "./mediaExtensions";
-import { getMediaContext } from "./mediaLayoutUtils";
 import { startPointerMediaDrag } from "./mediaDragState";
 import {
-  MediaDragBadge,
-  MediaDropOverlay,
   MediaHoverToolbar,
   useCoalescedMediaResize,
-  useMediaDropIndicator,
-  useMediaNodeLayoutSync,
+  useInlineMediaLayoutSync,
+  useIsDraggingSelf,
 } from "./MediaCardControls";
-
-const ALIGN_FLEX: Record<MediaAlign, string> = {
-  left: "justify-start",
-  center: "justify-center",
-  right: "justify-end",
-};
 
 export const ImageBlockView: React.FC<NodeViewProps> = ({
   node,
@@ -31,47 +21,29 @@ export const ImageBlockView: React.FC<NodeViewProps> = ({
   selected,
 }) => {
   const sourcePath = (node.attrs.sourcePath as string) || "";
-  const width = node.attrs.width as number | null;
-  const rowFlex = (node.attrs.rowFlex as number | null) ?? null;
+  const width = (node.attrs.width as number | null) ?? null;
+  const widthPct = (node.attrs.widthPct as number | null) ?? null;
   const name = (node.attrs.name as string) || fileNameFromPath(sourcePath);
-  const align = ((node.attrs.align as MediaAlign) || "left") as MediaAlign;
-  const layout = ((node.attrs.layout as MediaLayoutMode) || "block") as MediaLayoutMode;
-  const floatX = Number(node.attrs.floatX ?? 0);
-  const floatY = Number(node.attrs.floatY ?? 0);
-  const behindText = !!node.attrs.behindText;
 
   const setLightboxSrc = useAppStore((s) => s.setLightboxSrc);
   const [missing, setMissing] = useState(false);
-  const [floatPreview, setFloatPreview] = useState<{ x: number; y: number } | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
 
   const pos = typeof getPos === "function" ? getPos() : undefined;
-  const inRow = typeof pos === "number" ? getMediaContext(editor, pos).inRow : false;
+  const isDraggingSelf = useIsDraggingSelf(pos);
 
-  const { effectiveWidth, effectiveRowFlex, startResize } = useCoalescedMediaResize({
-    boxRef,
-    inRow,
-    width,
-    defaultWidth: 360,
-    defaultAspect: 1.5,
-    minWidth: 80,
-    maxWidth: 1200,
-    rowFlex,
-    updateAttributes,
-  });
+  const { effectiveWidth, effectiveWidthPct, livePercent, startResize } =
+    useCoalescedMediaResize({
+      boxRef,
+      width,
+      widthPct,
+      defaultWidth: 360,
+      defaultAspect: 1.5,
+      minWidth: 80,
+      updateAttributes,
+    });
 
-  useMediaNodeLayoutSync(boxRef, {
-    inRow,
-    rowFlex: effectiveRowFlex,
-    layout,
-    width: effectiveWidth,
-    behindText,
-  });
-  const { dropSide, isDraggingSelf } = useMediaDropIndicator(pos);
-  const isWrap = !inRow && (layout === "wrapLeft" || layout === "wrapRight");
-  const isFreeFloat = !inRow && layout === "float";
-  const activeFloatX = floatPreview ? floatPreview.x : floatX;
-  const activeFloatY = floatPreview ? floatPreview.y : floatY;
+  useInlineMediaLayoutSync(boxRef, effectiveWidth, effectiveWidthPct);
 
   useEffect(() => {
     let active = true;
@@ -93,11 +65,8 @@ export const ImageBlockView: React.FC<NodeViewProps> = ({
   }, [sourcePath]);
 
   const selectThisNode = () => {
-    if (typeof getPos === "function") {
-      const pos = getPos();
-      if (typeof pos === "number") {
-        editor.commands.setNodeSelection(pos);
-      }
+    if (typeof pos === "number") {
+      editor.commands.setNodeSelection(pos);
     }
   };
 
@@ -121,8 +90,11 @@ export const ImageBlockView: React.FC<NodeViewProps> = ({
 
   if (missing) {
     return (
-      <NodeViewWrapper className={`my-2 flex w-full select-none ${ALIGN_FLEX[align]}`}>
-        <div className="flex max-w-xl flex-1 items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-[12.5px]">
+      <NodeViewWrapper as="span" className="inline-block max-w-full align-middle select-none">
+        <div
+          ref={boxRef}
+          className="flex max-w-xl items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-[12.5px]"
+        >
           <div className="flex min-w-0 items-center gap-2.5">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
             <div className="min-w-0">
@@ -143,7 +115,7 @@ export const ImageBlockView: React.FC<NodeViewProps> = ({
               type="button"
               onClick={deleteNode}
               className="rounded p-1 text-red-500 hover:bg-red-500/15"
-              title="Remove block"
+              title="Remove image"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -153,98 +125,53 @@ export const ImageBlockView: React.FC<NodeViewProps> = ({
     );
   }
 
-  const startImageDrag = (e: React.PointerEvent) => {
-    if (!editor.isEditable || typeof pos !== "number") return;
-    e.preventDefault();
-    startPointerMediaDrag(e, {
-      editor,
-      fromPos: pos,
-      label: name,
-      cardEl: boxRef.current,
-      isFreeFloat,
-      startFloatX: floatX,
-      startFloatY: floatY,
-      onFloatPreview: (x, y) => setFloatPreview({ x, y }),
-      onFloatCommit: (x, y) => {
-        setFloatPreview(null);
-        updateAttributes({ floatX: x, floatY: y });
-      },
-    });
-  };
-
   return (
     <NodeViewWrapper
-      className={
-        inRow || isWrap || isFreeFloat
-          ? `flex w-full select-none ${isDraggingSelf ? "opacity-45" : ""}`
-          : `my-2 flex w-full select-none ${ALIGN_FLEX[align]} ${isDraggingSelf ? "opacity-45" : ""}`
-      }
+      as="span"
+      className={`inline-block w-full align-middle select-none ${
+        isDraggingSelf ? "opacity-45" : ""
+      }`}
     >
       <div
         ref={boxRef}
         data-media-pos={typeof pos === "number" ? pos : undefined}
         onClick={selectThisNode}
-        className={`group relative overflow-hidden rounded-xl border transition-shadow ${
-          inRow || isWrap ? "w-full" : "inline-block max-w-full"
-        } ${isFreeFloat ? "max-w-[calc(100vw-48px)] shadow-xl" : ""} ${
-          selected ? "ring-2 ring-[#0067c0] dark:ring-[#4cc2ff]" : ""
-        }`}
-        style={{
-          width:
-            inRow || isWrap
-              ? "100%"
-              : isFreeFloat
-              ? `${effectiveWidth || 320}px`
-              : effectiveWidth
-              ? `${effectiveWidth}px`
-              : "auto",
-          position: isFreeFloat ? "relative" : undefined,
-          left: isFreeFloat ? `${activeFloatX}px` : undefined,
-          top: isFreeFloat ? `${activeFloatY}px` : undefined,
-          borderColor: "var(--np-border)",
-        }}
+        className={`group relative overflow-hidden rounded-lg border transition-shadow ${
+          effectiveWidthPct || effectiveWidth ? "w-full" : "inline-block max-w-full"
+        } ${selected ? "ring-2 ring-[#0067c0] dark:ring-[#4cc2ff]" : ""}`}
+        style={{ borderColor: "var(--np-border)" }}
       >
         <img
           src={toAssetUrl(sourcePath)}
           alt={name}
-          onPointerDown={startImageDrag}
+          onPointerDown={(e) => {
+            if (!editor.isEditable || typeof pos !== "number") return;
+            e.preventDefault();
+            startPointerMediaDrag(e, editor, pos, name);
+          }}
           onDoubleClick={() => setLightboxSrc({ src: sourcePath, name })}
           onError={() => setMissing(true)}
           draggable={false}
-          className={`block max-w-full object-contain ${
+          className={`block max-h-[520px] max-w-full object-contain ${
             editor.isEditable ? "cursor-grab active:cursor-grabbing" : ""
-          } ${inRow ? "max-h-[400px] w-full" : "max-h-[520px]"}`}
-          style={{ width: inRow || isWrap || isFreeFloat || effectiveWidth ? "100%" : "auto" }}
+          } ${effectiveWidthPct || effectiveWidth ? "w-full" : ""}`}
         />
 
-        <MediaDropOverlay side={dropSide} />
-        <MediaDragBadge
-          editor={editor}
-          pos={pos}
-          label={name}
-          cardRef={boxRef}
-          layout={layout}
-          floatX={floatX}
-          floatY={floatY}
-          onFloatPreview={(x, y) => setFloatPreview({ x, y })}
-          onFloatCommit={(x, y) => {
-            setFloatPreview(null);
-            updateAttributes({ floatX: x, floatY: y });
-          }}
-        />
+        {livePercent !== null && (
+          <div className="no-print pointer-events-none absolute bottom-2 left-2 z-20 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white">
+            {livePercent}%
+          </div>
+        )}
+
         <MediaHoverToolbar
           editor={editor}
-          pos={pos}
           sourcePath={sourcePath}
           label="image"
-          layout={inRow ? "block" : layout}
-          behindText={behindText}
-          renderedWidth={boxRef.current?.getBoundingClientRect().width}
           onExpand={() => setLightboxSrc({ src: sourcePath, name })}
           onDelete={deleteNode}
         />
 
-        {/* 4-side resize handles (top, bottom, left, right) */}
+        {/* 4-side resize handles */}
         <div
           onMouseDown={(e) => startResize("top", e)}
           title="Drag to resize"
