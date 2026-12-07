@@ -140,7 +140,30 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     html:not(.dark) .np-hero-spotlight {
       background: radial-gradient(ellipse 65% 45% at 50% 42%, rgba(0, 103, 192, 0.07), transparent 72%);
     }
+    .np-mask {
+      display: inline-block;
+      overflow: hidden;
+      vertical-align: bottom;
+      padding-bottom: 0.08em;
+      margin-bottom: -0.08em;
+    }
+    .np-mask-inner {
+      display: inline-block;
+      will-change: transform, opacity;
+    }
+    html.np-gsap-loading main > section:first-child h1,
+    html.np-gsap-loading main > section:first-child .np-window-shadow {
+      opacity: 0;
+    }
   </style>
+  <script>
+    if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.documentElement.classList.add('np-gsap-loading');
+      setTimeout(function () {
+        document.documentElement.classList.remove('np-gsap-loading');
+      }, 1500);
+    }
+  </script>
   <link rel="stylesheet" href="https://unpkg.com/lenis@1.1.20/dist/lenis.css">
   <script defer src="https://unpkg.com/lenis@1.1.20/dist/lenis.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
@@ -186,7 +209,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <span>GitHub</span>
         </a>
 
-        <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases/latest" target="_blank" rel="noopener noreferrer" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="hidden sm:inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-2 rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md transition-colors duration-state-change ease-state-change active:scale-[0.98]">
+        <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases/download/v1.5.1/Notepad.Pro_1.5.1_x64-setup.exe" download="Notepad.Pro_1.5.1_x64-setup.exe" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="hidden sm:inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-2 rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md transition-colors duration-state-change ease-state-change active:scale-[0.98]">
           <span data-design-text-token="label-md">Download</span>
         </a>
 
@@ -204,7 +227,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <a href="#formats" class="mobile-nav-link py-2 font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Formats</a>
         <a href="#pricing" class="mobile-nav-link py-2 font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Pricing</a>
         <a href="https://github.com/MuhamadZafarSyah/notepad-pro" target="_blank" rel="noopener noreferrer" class="py-2 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">GitHub Repository</a>
-        <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases/latest" target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md">Download for Windows</a>
+        <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases/download/v1.5.1/Notepad.Pro_1.5.1_x64-setup.exe" download="Notepad.Pro_1.5.1_x64-setup.exe" class="mt-1 inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md">Download for Windows</a>
       </nav>
     </div>
   </header>
@@ -236,7 +259,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <!-- Dual CTA + Micro Spec Strip -->
         <div class="mt-6 flex flex-col items-center gap-gutter-sm">
           <div class="flex flex-wrap items-center justify-center gap-gutter-sm">
-            <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases/latest" target="_blank" rel="noopener noreferrer" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md transition-all duration-state-change ease-state-change active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
+            <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases/download/v1.5.1/Notepad.Pro_1.5.1_x64-setup.exe" download="Notepad.Pro_1.5.1_x64-setup.exe" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md transition-all duration-state-change ease-state-change active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary">
               <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
               <span data-design-text-token="label-md">Download for Windows</span>
             </a>
@@ -248,7 +271,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           </div>
 
           <p class="font-code text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            ~12 MB installer · &lt;50ms cold start · Zero telemetry · MIT License
+            ~4.4 MB .exe installer · &lt;50ms cold start · Zero telemetry · MIT License
           </p>
         </div>
 
@@ -786,7 +809,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px] text-success" aria-hidden="true">check</span>URL-encoded npro://share links</li>
               </ul>
             </div>
-            <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases/latest" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-light-surface dark:bg-dark-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-md transition-colors duration-state-change">Download Free</a>
+            <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases/download/v1.5.1/Notepad.Pro_1.5.1_x64-setup.exe" download="Notepad.Pro_1.5.1_x64-setup.exe" class="inline-flex items-center justify-center px-gutter-md py-2.5 rounded bg-light-surface dark:bg-dark-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-md transition-colors duration-state-change">Download Free</a>
           </article>
 
           <!-- Tier 2: Pro (Highlighted) -->
@@ -896,7 +919,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </p>
           </div>
           <footer class="flex flex-wrap items-center gap-gutter-sm">
-            <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases/latest" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md transition-colors duration-state-change ease-state-change active:scale-[0.98]" data-design-text-token="label-md">
+            <a href="https://github.com/MuhamadZafarSyah/notepad-pro/releases/download/v1.5.1/Notepad.Pro_1.5.1_x64-setup.exe" download="Notepad.Pro_1.5.1_x64-setup.exe" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md transition-colors duration-state-change ease-state-change active:scale-[0.98]" data-design-text-token="label-md">
               <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
               <span>Download Notepad Pro v1.5.1</span>
             </a>
@@ -1050,6 +1073,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           const isHidden = sidebarPanel.classList.contains('hidden');
           sidebarPanel.classList.toggle('hidden', !isHidden);
           sidebarToggleBtn.setAttribute('aria-expanded', String(isHidden));
+          if (isHidden && window.gsap && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+            window.gsap.fromTo(
+              sidebarPanel,
+              { opacity: 0, x: -12 },
+              { opacity: 1, x: 0, duration: 0.25, ease: 'power2.out', clearProps: 'transform,opacity' }
+            );
+          }
         });
       }
 
@@ -1214,8 +1244,46 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         tick();
       }
 
+      // Helper: split heading words into overflow-hidden reveal masks (preserves inline <span> classes)
+      function splitRevealWords(heading) {
+        if (!heading || heading.dataset.splitDone === '1') return [];
+        heading.dataset.splitDone = '1';
+        const inners = [];
+
+        function wrapNode(node) {
+          if (node.nodeType === 3) {
+            const text = node.nodeValue || '';
+            if (!text.trim()) return;
+            const frag = document.createDocumentFragment();
+            const parts = text.split(/(\s+)/);
+            parts.forEach(function (part) {
+              if (!part) return;
+              if (/^\s+$/.test(part)) {
+                frag.appendChild(document.createTextNode(part));
+              } else {
+                const outer = document.createElement('span');
+                outer.className = 'np-mask';
+                const inner = document.createElement('span');
+                inner.className = 'np-mask-inner';
+                inner.textContent = part;
+                outer.appendChild(inner);
+                frag.appendChild(outer);
+                inners.push(inner);
+              }
+            });
+            node.parentNode.replaceChild(frag, node);
+          } else if (node.nodeType === 1) {
+            Array.from(node.childNodes).forEach(wrapNode);
+          }
+        }
+
+        Array.from(heading.childNodes).forEach(wrapNode);
+        return inners;
+      }
+
       // Lenis Smooth Scroll + GSAP ScrollTrigger SaaS Motion
       function initSmoothAndGsap() {
+        document.documentElement.classList.remove('np-gsap-loading');
         const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (prefersReducedMotion) return;
 
@@ -1270,146 +1338,303 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           if (!window.__gsapInitialized) {
             window.__gsapInitialized = true;
 
-            // 1. Hero above-the-fold entrance timeline
+            // 1. Hero above-the-fold choreography (Masked word reveal + perspective mockup lift)
             const heroSection = document.querySelector('main > section');
             const heroContainer = heroSection ? heroSection.querySelector('.max-w-6xl') : null;
             if (heroContainer) {
               const heroChildren = Array.from(heroContainer.children);
+              const heroPill = heroChildren[0];
+              const heroTitleBlock = heroChildren[1];
+              const heroH1 = heroTitleBlock ? heroTitleBlock.querySelector('h1') : null;
+              const heroSub = heroTitleBlock ? heroTitleBlock.querySelector('p') : null;
+              const heroCtaBlock = heroChildren[2];
               const heroWindow = heroChildren.find(function (el) {
                 return el.classList.contains('np-window-shadow');
               });
-              const heroCopy = heroChildren.filter(function (el) {
-                return el !== heroWindow;
-              });
 
               const heroTl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-              if (heroCopy.length) {
-                heroTl.from(heroCopy, {
-                  y: 18,
+
+              if (heroPill) {
+                heroTl.from(heroPill, {
+                  y: -14,
+                  scale: 0.92,
                   opacity: 0,
-                  duration: 0.55,
-                  stagger: 0.08,
+                  duration: 0.5,
                   clearProps: 'transform,opacity',
                 });
               }
+
+              if (heroH1) {
+                const h1Words = splitRevealWords(heroH1);
+                if (h1Words.length) {
+                  heroTl.from(
+                    h1Words,
+                    {
+                      yPercent: 115,
+                      rotateZ: 1.5,
+                      opacity: 0,
+                      duration: 0.8,
+                      stagger: 0.045,
+                      ease: 'power4.out',
+                      clearProps: 'transform,opacity',
+                    },
+                    '-=0.25'
+                  );
+                }
+              }
+
+              if (heroSub) {
+                heroTl.from(
+                  heroSub,
+                  {
+                    y: 22,
+                    opacity: 0,
+                    duration: 0.6,
+                    clearProps: 'transform,opacity',
+                  },
+                  '-=0.45'
+                );
+              }
+
+              if (heroCtaBlock) {
+                heroTl.from(
+                  heroCtaBlock.children,
+                  {
+                    y: 18,
+                    scale: 0.96,
+                    opacity: 0,
+                    duration: 0.55,
+                    stagger: 0.09,
+                    clearProps: 'transform,opacity',
+                  },
+                  '-=0.35'
+                );
+              }
+
               if (heroWindow) {
                 heroTl.from(
                   heroWindow,
                   {
-                    y: 28,
-                    scale: 0.985,
+                    y: 48,
+                    scale: 0.94,
+                    rotationX: 5,
+                    transformPerspective: 1200,
                     opacity: 0,
-                    duration: 0.72,
+                    duration: 0.9,
+                    ease: 'power3.out',
                     clearProps: 'transform,opacity',
                   },
-                  '-=0.25'
+                  '-=0.35'
                 );
+
+                const innerBlocks = heroWindow.querySelectorAll('#hero-panel-launch label, #hero-panel-launch figure');
+                if (innerBlocks.length) {
+                  heroTl.from(
+                    innerBlocks,
+                    {
+                      y: 16,
+                      opacity: 0,
+                      duration: 0.45,
+                      stagger: 0.06,
+                      ease: 'power2.out',
+                      clearProps: 'transform,opacity',
+                    },
+                    '-=0.45'
+                  );
+                }
               }
             }
 
             if (ScrollTrigger) {
-              // 2. Features section header & 6 bento cards
-              const featuresHeading = document.querySelector('#features .max-w-2xl');
-              const featureCards = gsap.utils.toArray('#features article');
-              if (featuresHeading) {
-                gsap.from(featuresHeading, {
-                  y: 20,
-                  opacity: 0,
-                  duration: 0.55,
-                  ease: 'power2.out',
-                  clearProps: 'transform,opacity',
-                  scrollTrigger: { trigger: '#features', start: 'top 84%', once: true },
-                });
-              }
-              if (featureCards.length) {
-                gsap.from(featureCards, {
-                  y: 24,
-                  opacity: 0,
-                  duration: 0.55,
-                  stagger: 0.075,
-                  ease: 'power2.out',
-                  clearProps: 'transform,opacity',
-                  scrollTrigger: { trigger: '#features .grid', start: 'top 84%', once: true },
+              // Subtle scroll-linked depth lift on hero window + header border polish
+              const heroWindowEl = document.querySelector('main > section .np-window-shadow');
+              if (heroWindowEl) {
+                gsap.to(heroWindowEl, {
+                  y: -18,
+                  ease: 'none',
+                  scrollTrigger: {
+                    trigger: 'main > section',
+                    start: 'top top',
+                    end: 'bottom top',
+                    scrub: 1.1,
+                  },
                 });
               }
 
+              // Helper for masked section headings on scroll
+              function animateHeadingOnScroll(headingEl, triggerEl) {
+                if (!headingEl || headingEl.closest('main > section:first-child')) return;
+                const words = splitRevealWords(headingEl);
+                if (!words.length) return;
+                gsap.from(words, {
+                  yPercent: 115,
+                  rotateZ: 1.2,
+                  opacity: 0,
+                  duration: 0.72,
+                  stagger: 0.04,
+                  ease: 'power4.out',
+                  clearProps: 'transform,opacity',
+                  scrollTrigger: {
+                    trigger: triggerEl || headingEl,
+                    start: 'top 88%',
+                    once: true,
+                  },
+                });
+              }
+
+              // 2. Features section: eyebrow + masked heading + 6 staggered cards + side-by-side lock animation
+              const featuresEyebrow = document.querySelector('#features .max-w-2xl span');
+              const featuresH2 = document.querySelector('#features h2');
+              const featureCards = gsap.utils.toArray('#features article');
+              if (featuresEyebrow) {
+                gsap.from(featuresEyebrow, {
+                  x: -16,
+                  opacity: 0,
+                  duration: 0.5,
+                  ease: 'power2.out',
+                  clearProps: 'transform,opacity',
+                  scrollTrigger: { trigger: '#features', start: 'top 88%', once: true },
+                });
+              }
+              animateHeadingOnScroll(featuresH2, document.querySelector('#features'));
+
+              if (featureCards.length) {
+                gsap.from(featureCards, {
+                  y: 42,
+                  scale: 0.96,
+                  opacity: 0,
+                  duration: 0.7,
+                  stagger: 0.1,
+                  ease: 'power3.out',
+                  clearProps: 'transform,opacity',
+                  scrollTrigger: { trigger: '#features .grid', start: 'top 85%', once: true },
+                });
+
+                // Card 1 side-by-side mini cards slide toward center
+                const mediaPair = featureCards[0].querySelectorAll('.grid.grid-cols-2 > div');
+                if (mediaPair.length === 2) {
+                  gsap.from(mediaPair[0], {
+                    x: -24,
+                    opacity: 0,
+                    duration: 0.75,
+                    delay: 0.2,
+                    ease: 'power3.out',
+                    clearProps: 'transform,opacity',
+                    scrollTrigger: { trigger: featureCards[0], start: 'top 84%', once: true },
+                  });
+                  gsap.from(mediaPair[1], {
+                    x: 24,
+                    opacity: 0,
+                    duration: 0.75,
+                    delay: 0.28,
+                    ease: 'power3.out',
+                    clearProps: 'transform,opacity',
+                    scrollTrigger: { trigger: featureCards[0], start: 'top 84%', once: true },
+                  });
+                }
+              }
+
               // 3. Shortcuts & File Formats section
+              animateHeadingOnScroll(document.querySelector('#shortcuts h2'), document.querySelector('#shortcuts'));
+              animateHeadingOnScroll(document.querySelector('#formats h2'), document.querySelector('#formats'));
+
               const shortcutRows = gsap.utils.toArray('#shortcuts .shortcut-item');
-              const formatsCol = document.querySelector('#formats');
+              const formatRows = gsap.utils.toArray('#formats tbody tr');
               if (shortcutRows.length) {
                 gsap.from(shortcutRows, {
-                  y: 14,
+                  x: -24,
                   opacity: 0,
-                  duration: 0.42,
-                  stagger: 0.05,
+                  duration: 0.5,
+                  stagger: 0.06,
                   ease: 'power2.out',
                   clearProps: 'transform,opacity',
                   scrollTrigger: { trigger: '#shortcut-grid', start: 'top 86%', once: true },
                 });
               }
-              if (formatsCol) {
-                gsap.from(formatsCol, {
-                  y: 22,
+              if (formatRows.length) {
+                gsap.from(formatRows, {
+                  y: 18,
                   opacity: 0,
                   duration: 0.55,
-                  ease: 'power2.out',
-                  clearProps: 'transform,opacity',
-                  scrollTrigger: { trigger: '#formats', start: 'top 85%', once: true },
-                });
-              }
-
-              // 4. Architecture rows
-              const archSection = document.querySelector('#shortcuts + section');
-              const archRows = archSection ? gsap.utils.toArray(archSection.querySelectorAll('.divide-y > div')) : [];
-              if (archRows.length) {
-                gsap.from(archRows, {
-                  x: -16,
-                  opacity: 0,
-                  duration: 0.5,
                   stagger: 0.09,
                   ease: 'power2.out',
                   clearProps: 'transform,opacity',
-                  scrollTrigger: { trigger: archSection, start: 'top 82%', once: true },
+                  scrollTrigger: { trigger: '#formats table', start: 'top 86%', once: true },
                 });
+              }
+
+              // 4. Architecture split section
+              const archSection = document.querySelector('#shortcuts + section');
+              if (archSection) {
+                const archEyebrow = archSection.querySelector('span.uppercase');
+                const archH2 = archSection.querySelector('h2');
+                if (archEyebrow) {
+                  gsap.from(archEyebrow, {
+                    x: -14,
+                    opacity: 0,
+                    duration: 0.45,
+                    clearProps: 'transform,opacity',
+                    scrollTrigger: { trigger: archSection, start: 'top 86%', once: true },
+                  });
+                }
+                animateHeadingOnScroll(archH2, archSection);
+
+                const archRows = gsap.utils.toArray(archSection.querySelectorAll('.divide-y > div'));
+                if (archRows.length) {
+                  gsap.from(archRows, {
+                    x: -30,
+                    opacity: 0,
+                    duration: 0.65,
+                    stagger: 0.12,
+                    ease: 'power3.out',
+                    clearProps: 'transform,opacity',
+                    scrollTrigger: { trigger: archSection, start: 'top 82%', once: true },
+                  });
+                }
               }
 
               // 5. Pricing tiers & comparison matrix
+              animateHeadingOnScroll(document.querySelector('#pricing h2'), document.querySelector('#pricing'));
               const pricingCards = gsap.utils.toArray('#pricing article');
-              const pricingTable = document.querySelector('#pricing table');
+              const pricingRows = gsap.utils.toArray('#pricing tbody tr');
               if (pricingCards.length) {
                 gsap.from(pricingCards, {
-                  y: 24,
-                  scale: 0.98,
+                  y: 44,
+                  scale: 0.95,
                   opacity: 0,
-                  duration: 0.55,
-                  stagger: 0.09,
-                  ease: 'power2.out',
+                  duration: 0.72,
+                  stagger: 0.12,
+                  ease: 'power3.out',
                   clearProps: 'transform,opacity',
-                  scrollTrigger: { trigger: '#pricing .grid', start: 'top 84%', once: true },
+                  scrollTrigger: { trigger: '#pricing .grid', start: 'top 85%', once: true },
                 });
               }
-              if (pricingTable) {
-                gsap.from(pricingTable.parentElement, {
-                  y: 20,
+              if (pricingRows.length) {
+                gsap.from(pricingRows, {
+                  y: 14,
                   opacity: 0,
-                  duration: 0.55,
+                  duration: 0.45,
+                  stagger: 0.06,
                   ease: 'power2.out',
                   clearProps: 'transform,opacity',
-                  scrollTrigger: { trigger: pricingTable.parentElement, start: 'top 88%', once: true },
+                  scrollTrigger: { trigger: '#pricing table', start: 'top 88%', once: true },
                 });
               }
 
               // 6. Final Download CTA banner
               const downloadCard = document.querySelector('#download article');
+              const downloadH2 = document.querySelector('#download h2');
               if (downloadCard) {
                 gsap.from(downloadCard, {
-                  y: 22,
+                  y: 32,
+                  scale: 0.97,
                   opacity: 0,
-                  duration: 0.6,
-                  ease: 'power2.out',
+                  duration: 0.72,
+                  ease: 'power3.out',
                   clearProps: 'transform,opacity',
-                  scrollTrigger: { trigger: '#download', start: 'top 86%', once: true },
+                  scrollTrigger: { trigger: '#download', start: 'top 88%', once: true },
                 });
+                animateHeadingOnScroll(downloadH2, downloadCard);
               }
             }
           }
