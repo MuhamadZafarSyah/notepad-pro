@@ -54,6 +54,8 @@ pub struct SessionState {
     #[serde(default = "default_font_style")]
     pub font_style: String,
     pub font_size: i32,
+    #[serde(default)]
+    pub dirty_note_ids: Vec<String>,
 }
 
 impl Default for SessionState {
@@ -71,6 +73,7 @@ impl Default for SessionState {
             font_weight: 400,
             font_style: "normal".to_string(),
             font_size: 14,
+            dirty_note_ids: Vec::new(),
         }
     }
 }
