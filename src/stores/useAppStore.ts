@@ -115,6 +115,40 @@ interface AppStore {
 
 let sessionTimer: number | undefined;
 let toastTimer: number | undefined;
+const draftTimers = new Map<string, number>();
+
+function isEmptyUntitledDraft(note: Note): boolean {
+  return (
+    !note.filePath &&
+    !note.groupId &&
+    !note.pinned &&
+    note.title === "Untitled" &&
+    note.plainPreview.trim() === "" &&
+    !docJsonHasMedia(note.contentJson)
+  );
+}
+
+function scheduleDraftDbSave(noteId: string, getState: () => AppStore) {
+  const existing = draftTimers.get(noteId);
+  if (existing !== undefined) {
+    window.clearTimeout(existing);
+  }
+  const timer = window.setTimeout(() => {
+    draftTimers.delete(noteId);
+    const note = getState().notes.find((n) => n.id === noteId);
+    if (!note || note.readOnly || isEmptyUntitledDraft(note)) return;
+    void api.upsertNote(note).catch(() => {});
+  }, 400);
+  draftTimers.set(noteId, timer);
+}
+
+function clearDraftDbTimer(noteId: string) {
+  const existing = draftTimers.get(noteId);
+  if (existing !== undefined) {
+    window.clearTimeout(existing);
+    draftTimers.delete(noteId);
+  }
+}
 
 function buildSessionSnapshot(s: AppStore): SessionState {
   const readOnlyIds = new Set(s.notes.filter((n) => n.readOnly).map((n) => n.id));
@@ -123,6 +157,9 @@ function buildSessionSnapshot(s: AppStore): SessionState {
     s.activeTabId && !readOnlyIds.has(s.activeTabId)
       ? s.activeTabId
       : persistedTabs[0] ?? null;
+  const dirtyNoteIds = Object.keys(s.dirtyMap).filter(
+    (id) => s.dirtyMap[id] && !readOnlyIds.has(id)
+  );
 
   return {
     openTabIds: persistedTabs,
@@ -137,6 +174,7 @@ function buildSessionSnapshot(s: AppStore): SessionState {
     fontWeight: s.fontWeight,
     fontStyle: s.fontStyle,
     fontSize: s.fontSize,
+    dirtyNoteIds,
   };
 }
 
@@ -215,9 +253,21 @@ export const useAppStore = create<AppStore>((set, get) => ({
           ? ws.session.activeTabId
           : openTabIds[0] ?? null;
 
+      const restoredDirtyIds = new Set(
+        (ws.session.dirtyNoteIds ?? []).filter((id) => notes.some((n) => n.id === id))
+      );
+      const dirtyMap: Record<string, boolean> = {};
       const savedSnapshots: Record<string, Note> = {};
       for (const n of ws.notes) {
-        savedSnapshots[n.id] = n;
+        if (restoredDirtyIds.has(n.id)) {
+          dirtyMap[n.id] = true;
+          // External files retain dirty flag until Ctrl+S; unsaved drafts have no snapshot until saved
+          if (n.filePath) {
+            savedSnapshots[n.id] = n;
+          }
+        } else {
+          savedSnapshots[n.id] = n;
+        }
       }
 
       if (notes.length === 0 || openTabIds.length === 0) {
@@ -233,6 +283,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         notes,
         openTabIds,
         activeTabId,
+        dirtyMap,
         savedSnapshots,
         sidebarOpen: ws.session.sidebarOpen,
         theme: (ws.session.theme as "system" | "light" | "dark") || "system",
@@ -307,6 +358,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const remainingTabs = latest.openTabIds.filter((id) => id !== noteId);
     const isNeverSaved = !latest.savedSnapshots[noteId];
 
+    clearDraftDbTimer(noteId);
+    if (isNeverSaved) {
+      void api.deleteNote(noteId).catch(() => {});
+    }
+
     set((s) => ({
       notes: isNeverSaved ? s.notes.filter((n) => n.id !== noteId) : s.notes,
     }));
@@ -358,8 +414,36 @@ export const useAppStore = create<AppStore>((set, get) => ({
       return;
     }
 
-    // Discard unsaved eedits: reveertt to last saved snapshot or drop if never saved
-    const snapshot = state.savedSnapshots[noteId];
+    // Discard unsaved edits: revert to last saved snapshot (or disk file) or drop if never saved
+    clearDraftDbTimer(noteId);
+    const targetNote = state.notes.find((n) => n.id === noteId);
+    let snapshot = state.savedSnapshots[noteId];
+
+    if (targetNote?.filePath && state.dirtyMap[noteId]) {
+      try {
+        const disk = await api.readExternalFile(targetNote.filePath);
+        snapshot = {
+          ...targetNote,
+          title: disk.title,
+          format: disk.format,
+          contentJson: disk.contentJson,
+          plainPreview: disk.plainPreview,
+        };
+      } catch {
+        // Fallback to cached snapshot if file moved/deleted
+      }
+    }
+
+    if (snapshot && targetNote?.filePath) {
+      void api.upsertNote(snapshot).catch(() => {});
+    } else if (snapshot && !state.dirtyMap[noteId]) {
+      void api.upsertNote(snapshot).catch(() => {});
+    } else if (!snapshot) {
+      void api.deleteNote(noteId).catch(() => {});
+    } else {
+      void api.upsertNote(snapshot).catch(() => {});
+    }
+
     set((s) => {
       const nextDirty = { ...s.dirtyMap };
       delete nextDirty[noteId];
@@ -398,7 +482,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   updateNoteContent: (noteId: string, contentJson: string) => {
     const target = get().notes.find((n) => n.id === noteId);
-    if (target?.readOnly) return;
+    if (!target || target.readOnly) return;
+    const wasDirty = !!get().dirtyMap[noteId];
 
     const plain = docJsonToPlainText(contentJson);
     const firstLine = plain
@@ -430,6 +515,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
         dirtyMap: { ...s.dirtyMap, [noteId]: true },
       };
     });
+
+    if (!wasDirty) {
+      get().persistSession();
+    }
+    scheduleDraftDbSave(noteId, get);
   },
 
   renameNoteTitle: async (noteId: string, title: string) => {
@@ -445,7 +535,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
         : s.savedSnapshots,
     }));
     const updated = get().notes.find((n) => n.id === noteId);
-    if (updated && get().savedSnapshots[noteId]) {
+    if (updated && (get().savedSnapshots[noteId] || !isEmptyUntitledDraft(updated))) {
+      clearDraftDbTimer(noteId);
       await api.upsertNote(updated);
     }
   },
@@ -695,6 +786,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       activeTabId: copyNote.id,
       dirtyMap: { ...s.dirtyMap, [copyNote.id]: true },
     }));
+    scheduleDraftDbSave(copyNote.id, get);
     get().persistSession();
     get().showToast(`Created editable copy: ${copyNote.title}`);
   },
@@ -814,6 +906,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       readOnly: false,
       shareExpiresAt: null,
     };
+    clearDraftDbTimer(note.id);
     await api.upsertNote(updatedNote);
 
     set((s) => ({
@@ -821,6 +914,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       dirtyMap: { ...s.dirtyMap, [note.id]: false },
       savedSnapshots: { ...s.savedSnapshots, [note.id]: updatedNote },
     }));
+    get().persistSession();
     get().showToast(
       replacedOldTxtPath
         ? `Replaced ${fileNameFromPath(replacedOldTxtPath)} with ${newTitle}`
@@ -830,6 +924,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   flushAutoSaveOnExit: async () => {
+    window.clearTimeout(sessionTimer);
+    for (const timer of draftTimers.values()) {
+      window.clearTimeout(timer);
+    }
+    draftTimers.clear();
+
     const state = get();
     const dirtyIds = Object.keys(state.dirtyMap).filter((id) => state.dirtyMap[id]);
     for (const id of dirtyIds) {
@@ -841,7 +941,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
       let targetFormat = note.format;
       let updatedNote = { ...note, updatedAt: new Date().toISOString() };
 
-      if (targetPath) {
+      // Only flush to external disk files automatically if autoSaveOnSwitch is enabled
+      if (state.autoSaveOnSwitch && targetPath) {
         let oldTxtToDelete: string | null = null;
         if (targetFormat === "txt" && hasMedia) {
           const upgraded = targetPath.replace(/\.txt$/i, ".npro");
@@ -874,21 +975,19 @@ export const useAppStore = create<AppStore>((set, get) => ({
         };
       }
 
-      // Skip saving completely empty untitled drafts to SQLite
-      const isEmptyDraft =
-        !updatedNote.filePath &&
-        !updatedNote.groupId &&
-        !updatedNote.pinned &&
-        updatedNote.plainPreview.trim() === "" &&
-        !hasMedia;
-
-      if (!isEmptyDraft) {
+      if (!isEmptyUntitledDraft(updatedNote)) {
         await api.upsertNote(updatedNote).catch(() => {});
-        set((s) => ({
-          notes: s.notes.map((n) => (n.id === id ? updatedNote : n)),
-          dirtyMap: { ...s.dirtyMap, [id]: false },
-          savedSnapshots: { ...s.savedSnapshots, [id]: updatedNote },
-        }));
+        if (state.autoSaveOnSwitch) {
+          set((s) => ({
+            notes: s.notes.map((n) => (n.id === id ? updatedNote : n)),
+            dirtyMap: { ...s.dirtyMap, [id]: false },
+            savedSnapshots: { ...s.savedSnapshots, [id]: updatedNote },
+          }));
+        } else {
+          set((s) => ({
+            notes: s.notes.map((n) => (n.id === id ? updatedNote : n)),
+          }));
+        }
       }
     }
     const snapshot = buildSessionSnapshot(get());

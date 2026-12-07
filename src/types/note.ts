@@ -37,6 +37,7 @@ export interface SessionState {
   fontWeight: number;
   fontStyle: string;
   fontSize: number;
+  dirtyNoteIds?: string[];
 }
 
 export interface WorkspaceState {

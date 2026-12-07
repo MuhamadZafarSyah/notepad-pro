@@ -65,17 +65,23 @@ export const App: React.FC = () => {
     });
   }, [initWorkspace]);
 
-  // Auto-save dirty notes on app window close when autoSaveOnSwitch is enabled
+  // Persist all unsaved drafts & session state cleanly before closing the window
   useEffect(() => {
     let cancelled = false;
+    let isClosing = false;
     let unlisten: (() => void) | undefined;
 
     void getCurrentWindow()
-      .onCloseRequested(async () => {
-        const state = useAppStore.getState();
-        if (state.autoSaveOnSwitch && Object.values(state.dirtyMap).some(Boolean)) {
-          await state.flushAutoSaveOnExit().catch(() => {});
+      .onCloseRequested(async (event) => {
+        if (isClosing) return;
+        event.preventDefault();
+        isClosing = true;
+        try {
+          await useAppStore.getState().flushAutoSaveOnExit();
+        } catch {
+          // ignore flush errors so window can still close
         }
+        await getCurrentWindow().destroy().catch(() => {});
       })
       .then((fn) => {
         if (cancelled) fn();
