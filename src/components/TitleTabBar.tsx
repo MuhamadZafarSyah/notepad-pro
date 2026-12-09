@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Minus, Square, Copy, X, Plus, PanelLeft, Lock } from "lucide-react";
+import { Minus, Square, Copy, X, Plus, PanelLeft, Lock, Pin, Maximize2 } from "lucide-react";
 import { useAppStore } from "../stores/useAppStore";
 
 export const TitleTabBar: React.FC = () => {
@@ -10,7 +10,10 @@ export const TitleTabBar: React.FC = () => {
     activeTabId,
     dirtyMap,
     sidebarOpen,
+    alwaysOnTop,
     toggleSidebar,
+    toggleAlwaysOnTop,
+    toggleZenMode,
     setActiveTab,
     closeTab,
     createNewTab,
@@ -186,8 +189,29 @@ export const TitleTabBar: React.FC = () => {
         />
       </div>
 
-      {/* Right: Windows 11 Caption Buttons */}
+      {/* Right: Quick Pin + Zen Mode + Windows 11 Caption Buttons */}
       <div className="flex h-full shrink-0 items-center">
+        <button
+          type="button"
+          onClick={() => void toggleAlwaysOnTop()}
+          title={alwaysOnTop ? "Unpin Window (Always on Top)" : "Pin Window on Top"}
+          className={`flex h-full w-[34px] items-center justify-center transition-colors hover:bg-black/5 dark:hover:bg-white/10 ${
+            alwaysOnTop ? "bg-[#0067c0]/12 dark:bg-[#4cc2ff]/15" : ""
+          }`}
+          style={{ color: alwaysOnTop ? "var(--np-accent)" : "var(--np-muted)" }}
+        >
+          <Pin className={`h-3.5 w-3.5 ${alwaysOnTop ? "fill-current" : ""}`} />
+        </button>
+        <button
+          type="button"
+          onClick={toggleZenMode}
+          title="Zen / Focus Mode (F11)"
+          className="flex h-full w-[34px] items-center justify-center transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+          style={{ color: "var(--np-muted)" }}
+        >
+          <Maximize2 className="h-3.5 w-3.5" />
+        </button>
+        <span className="mx-0.5 h-4 w-px bg-current opacity-12" />
         <button
           type="button"
           onClick={handleMinimize}

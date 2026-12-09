@@ -10,6 +10,8 @@ import { ShareModal } from "./components/ShareModal";
 import { OpenSharedLinkModal } from "./components/OpenSharedLinkModal";
 import { LightboxModal } from "./components/LightboxModal";
 import { UnsavedChangesModal } from "./components/UnsavedChangesModal";
+import { CommandPalette } from "./components/CommandPalette";
+import { Minimize2, Pin } from "lucide-react";
 import { NoteEditor, type NoteEditorHandle } from "./components/editor/NoteEditor";
 import { checkForAppUpdate } from "./lib/updater";
 import { api } from "./lib/tauriApi";
@@ -22,6 +24,8 @@ export const App: React.FC = () => {
     openTabIds,
     activeTabId,
     zoomLevel,
+    zenMode,
+    alwaysOnTop,
     toastMessage,
     initWorkspace,
     createNewTab,
@@ -30,6 +34,10 @@ export const App: React.FC = () => {
     openExternalFile,
     saveActiveNote,
     toggleSidebar,
+    toggleZenMode,
+    setZenMode,
+    toggleAlwaysOnTop,
+    setCommandPaletteOpen,
     toggleMarkdownPreview,
     setFindOpen,
     setOpenLinkModalOpen,
@@ -180,6 +188,25 @@ export const App: React.FC = () => {
       } else if (ctrl && e.shiftKey && keyLower === "m") {
         e.preventDefault();
         toggleMarkdownPreview();
+      } else if (ctrl && keyLower === "k") {
+        e.preventDefault();
+        setCommandPaletteOpen(!useAppStore.getState().commandPaletteOpen);
+      } else if (e.key === "F11") {
+        e.preventDefault();
+        toggleZenMode();
+      } else if (e.key === "Escape") {
+        const st = useAppStore.getState();
+        if (
+          st.zenMode &&
+          !st.commandPaletteOpen &&
+          !st.findOpen &&
+          !st.settingsOpen &&
+          !st.shareOpen &&
+          !st.openLinkModalOpen &&
+          !st.lightboxSrc
+        ) {
+          setZenMode(false);
+        }
       } else if (ctrl && keyLower === "f") {
         e.preventDefault();
         setFindOpen(true, false);
@@ -217,6 +244,9 @@ export const App: React.FC = () => {
     setFindOpen,
     setOpenLinkModalOpen,
     toggleSidebar,
+    toggleZenMode,
+    setZenMode,
+    setCommandPaletteOpen,
     toggleMarkdownPreview,
     updateSettings,
     zoomLevel,
@@ -322,23 +352,55 @@ export const App: React.FC = () => {
 
   return (
     <div className="print-root flex h-screen w-screen flex-col overflow-hidden">
-      <TitleTabBar />
-      <MenuBar
-        editor={editorInstance}
-        editorTick={editorTick}
-        onInsertImage={() => void editorRef.current?.insertImageFromPicker()}
-        onInsertVideo={() => void editorRef.current?.insertVideoFromPicker()}
-        onInsertAudio={() => void editorRef.current?.insertAudioFromPicker()}
-        onInsertYoutube={() => editorRef.current?.insertYoutubePrompt()}
-        onExportPdf={handleExportPdf}
-        onPasteImage={() => void editorRef.current?.pasteImageFromClipboard()}
-        onUndo={() => editorRef.current?.getEditor()?.chain().focus().undo().run()}
-        onRedo={() => editorRef.current?.getEditor()?.chain().focus().redo().run()}
-        onInsertTimestamp={() => editorRef.current?.insertTimestamp()}
-      />
+      {!zenMode && <TitleTabBar />}
+      {!zenMode && (
+        <MenuBar
+          editor={editorInstance}
+          editorTick={editorTick}
+          onInsertImage={() => void editorRef.current?.insertImageFromPicker()}
+          onInsertVideo={() => void editorRef.current?.insertVideoFromPicker()}
+          onInsertAudio={() => void editorRef.current?.insertAudioFromPicker()}
+          onInsertYoutube={() => editorRef.current?.insertYoutubePrompt()}
+          onExportPdf={handleExportPdf}
+          onPasteImage={() => void editorRef.current?.pasteImageFromClipboard()}
+          onUndo={() => editorRef.current?.getEditor()?.chain().focus().undo().run()}
+          onRedo={() => editorRef.current?.getEditor()?.chain().focus().redo().run()}
+          onInsertTimestamp={() => editorRef.current?.insertTimestamp()}
+        />
+      )}
+
+      {zenMode && (
+        <div
+          className="no-print fixed top-3 right-4 z-40 flex items-center gap-1 rounded-lg border px-1.5 py-1 text-[11.5px] opacity-35 shadow-lg transition-opacity duration-150 hover:opacity-100 select-none"
+          style={{
+            backgroundColor: "var(--np-surface)",
+            borderColor: "var(--np-border)",
+            color: "var(--np-text)",
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => void toggleAlwaysOnTop()}
+            title={alwaysOnTop ? "Unpin Window" : "Pin Window on Top"}
+            className="flex h-6 items-center gap-1 rounded px-1.5 hover:bg-black/8 dark:hover:bg-white/12"
+            style={{ color: alwaysOnTop ? "var(--np-accent)" : "var(--np-muted)" }}
+          >
+            <Pin className={`h-3 w-3 ${alwaysOnTop ? "fill-current" : ""}`} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setZenMode(false)}
+            title="Exit Zen / Focus Mode (Esc / F11)"
+            className="flex h-6 items-center gap-1 rounded px-2 font-medium hover:bg-black/8 dark:hover:bg-white/12"
+          >
+            <Minimize2 className="h-3 w-3" />
+            <span>Exit Zen</span>
+          </button>
+        </div>
+      )}
 
       <div className="print-scroll-reset relative flex min-h-0 flex-1 overflow-hidden">
-        <SidebarGroups />
+        {!zenMode && <SidebarGroups />}
         <NoteEditor
           ref={editorRef}
           onEditorChange={setEditorInstance}
@@ -346,7 +408,12 @@ export const App: React.FC = () => {
         />
       </div>
 
-      <StatusBar />
+      {!zenMode && <StatusBar />}
+      <CommandPalette
+        editor={editorInstance}
+        onExportPdf={handleExportPdf}
+        onInsertYoutube={() => editorRef.current?.insertYoutubePrompt()}
+      />
       <SettingsModal />
       <ShareModal />
       <OpenSharedLinkModal />

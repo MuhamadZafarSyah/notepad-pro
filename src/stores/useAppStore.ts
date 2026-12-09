@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openFileDialog, save as saveFileDialog } from "@tauri-apps/plugin-dialog";
 import {
   api,
@@ -41,6 +42,9 @@ interface AppStore {
 
   sidebarOpen: boolean;
   sidebarHoverPeek: boolean;
+  alwaysOnTop: boolean;
+  zenMode: boolean;
+  commandPaletteOpen: boolean;
   theme: "system" | "light" | "dark";
   wordWrap: boolean;
   statusBarVisible: boolean;
@@ -92,6 +96,10 @@ interface AppStore {
 
   toggleSidebar: () => void;
   setSidebarHoverPeek: (enabled: boolean) => void;
+  toggleAlwaysOnTop: () => Promise<void>;
+  toggleZenMode: () => void;
+  setZenMode: (val: boolean) => void;
+  setCommandPaletteOpen: (open: boolean) => void;
   toggleMarkdownPreview: (noteId?: string) => void;
   setFindOpen: (open: boolean, replaceMode?: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
@@ -211,6 +219,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   sidebarOpen: false,
   sidebarHoverPeek: localStorage.getItem("winpad_sidebar_hover_peek") !== "false",
+  alwaysOnTop: false,
+  zenMode: false,
+  commandPaletteOpen: false,
   theme: "system",
   wordWrap: true,
   statusBarVisible: true,
@@ -550,8 +561,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   deleteNotePermanently: async (noteId: string) => {
-    await api.deleteNote(noteId);
     const state = get();
+    if (state.dirtyMap[noteId]) {
+      set({ pendingCloseNoteId: noteId });
+      return;
+    }
+    await api.deleteNote(noteId);
     const remainingNotes = state.notes.filter((n) => n.id !== noteId);
     let remainingTabs = state.openTabIds.filter((id) => id !== noteId);
     let activeTabId = state.activeTabId === noteId ? remainingTabs[0] ?? null : state.activeTabId;
@@ -1011,6 +1026,24 @@ export const useAppStore = create<AppStore>((set, get) => ({
     localStorage.setItem("winpad_sidebar_hover_peek", String(enabled));
     set({ sidebarHoverPeek: enabled });
   },
+
+  toggleAlwaysOnTop: async () => {
+    const next = !get().alwaysOnTop;
+    try {
+      await getCurrentWindow().setAlwaysOnTop(next);
+      set({ alwaysOnTop: next });
+      get().showToast(next ? "Window pinned on top." : "Window unpinned.");
+    } catch {
+      get().showToast("Unable to change Always on Top in this environment.");
+    }
+  },
+
+  toggleZenMode: () => {
+    set((s) => ({ zenMode: !s.zenMode }));
+  },
+
+  setZenMode: (val: boolean) => set({ zenMode: val }),
+  setCommandPaletteOpen: (open: boolean) => set({ commandPaletteOpen: open }),
 
   toggleMarkdownPreview: (noteId?: string) => {
     set((s) => {

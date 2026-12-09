@@ -966,6 +966,23 @@ body,
   background: transparent;
 }
 
+.winpad-markdown-preview .winpad-mermaid {
+  margin: 0.9em 0;
+  padding: 1em;
+  border-radius: 10px;
+  border: 1px solid var(--np-border);
+  background: var(--np-surface);
+  overflow-x: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.winpad-markdown-preview .winpad-mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
 .winpad-markdown-preview .winpad-md-table-wrap {
   width: 100%;
   max-width: 100%;

@@ -16,8 +16,17 @@ function sanitizeUrl(url: string): string | null {
 }
 
 function renderInline(raw: string): string {
+  const secretTokens: string[] = [];
+  let text = raw.replace(/\u0001SECRET([\s\S]*?)\u0001/g, (_m, secret: string) => {
+    const idx = secretTokens.length;
+    secretTokens.push(
+      `<span class="winpad-secret" data-secret="true" data-revealed="false" title="Click to show / hide">${escapeHtml(secret)}</span>`
+    );
+    return `\u0000SECRET${idx}\u0000`;
+  });
+
   const codeTokens: string[] = [];
-  let text = raw.replace(/`([^`]+)`/g, (_m, code: string) => {
+  text = text.replace(/`([^`]+)`/g, (_m, code: string) => {
     const idx = codeTokens.length;
     codeTokens.push(`<code>${escapeHtml(code)}</code>`);
     return `\u0000CODE${idx}\u0000`;
@@ -47,7 +56,48 @@ function renderInline(raw: string): string {
   text = text.replace(/(^|[^\w_])_([^_]+)_(?!_)/g, "$1<em>$2</em>");
 
   text = text.replace(/\u0000CODE(\d+)\u0000/g, (_m, i: string) => codeTokens[Number(i)] ?? "");
+  text = text.replace(/\u0000SECRET(\d+)\u0000/g, (_m, i: string) => secretTokens[Number(i)] ?? "");
   return text;
+}
+
+interface TipTapNode {
+  type?: string;
+  text?: string;
+  marks?: Array<{ type?: string }>;
+  attrs?: Record<string, unknown>;
+  content?: TipTapNode[];
+}
+
+/** Extracts plain text from TipTap JSON while preserving `secret` marks so passwords stay blurred in preview. */
+export function docJsonToMarkdownSource(contentJson: string): string {
+  try {
+    const doc = JSON.parse(contentJson) as TipTapNode;
+    const extract = (node: TipTapNode): string => {
+      if (node.type === "text") {
+        const txt = node.text ?? "";
+        const isSecret = node.marks?.some((m) => m.type === "secret");
+        return isSecret ? `\u0001SECRET${txt}\u0001` : txt;
+      }
+      if (node.type === "localImage") return "[Image]";
+      if (node.type === "localVideo") return "[Video]";
+      if (node.type === "localAudio") return "[Audio]";
+      if (node.type === "youtubeEmbed") {
+        const url = node.attrs?.url;
+        return typeof url === "string" && url ? url : "[YouTube]";
+      }
+      if (node.type === "mediaRow") {
+        return (node.content ?? []).map(extract).join(" ");
+      }
+      if (node.type === "columnList" || node.type === "column") {
+        return (node.content ?? []).map(extract).join("\n");
+      }
+      if (!node.content) return "";
+      return node.content.map(extract).join("");
+    };
+    return (doc.content ?? []).map(extract).join("\n");
+  } catch {
+    return "";
+  }
 }
 
 function isTableSeparator(line: string): boolean {
@@ -95,9 +145,16 @@ export function markdownToHtml(markdown: string): string {
         i += 1;
       }
       if (i < lines.length) i += 1;
-      out.push(
-        `<pre><code class="language-${escapeHtml(lang)}">${escapeHtml(codeLines.join("\n"))}</code></pre>`
-      );
+      const codeBody = codeLines.join("\n");
+      if (lang.toLowerCase() === "mermaid") {
+        out.push(
+          `<div class="winpad-mermaid" data-mermaid="${escapeHtml(codeBody)}"><pre><code>${escapeHtml(codeBody)}</code></pre></div>`
+        );
+      } else {
+        out.push(
+          `<pre><code class="language-${escapeHtml(lang)}">${escapeHtml(codeBody)}</code></pre>`
+        );
+      }
       continue;
     }
 

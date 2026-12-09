@@ -95,6 +95,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({
     wordWrap,
     statusBarVisible,
     sidebarOpen,
+    alwaysOnTop,
+    zenMode,
     zoomLevel,
     markdownPreviewMap,
     createNewTab,
@@ -105,7 +107,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({
     setSettingsOpen,
     setShareOpen,
     setOpenLinkModalOpen,
+    setCommandPaletteOpen,
     toggleSidebar,
+    toggleAlwaysOnTop,
+    toggleZenMode,
     toggleMarkdownPreview,
     updateSettings,
   } = useAppStore();
@@ -810,6 +815,15 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                 () => toggleMarkdownPreview(),
                 isMarkdownPreview
               )}
+              <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
+              {renderItem("Command palette", "Ctrl+K", () => setCommandPaletteOpen(true))}
+              {renderItem("Zen / Focus mode", "F11", toggleZenMode, zenMode)}
+              {renderItem(
+                "Always on top",
+                "",
+                () => void toggleAlwaysOnTop(),
+                alwaysOnTop
+              )}
             </div>
           )}
         </div>
@@ -834,7 +848,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
         )}
       </div>
 
-      {/* Center: Inline Formatting Toolbar (or Code Syntax / Read-Only Indicator) */}
+      {/* Center: Inline Formatting Toolbar (or Code Syntax / Read-Only / Markdown Preview Indicator) */}
       {isReadOnly ? (
         <div
           className="flex flex-1 items-center justify-center gap-1.5 px-2 text-[12px]"
@@ -842,6 +856,14 @@ export const MenuBar: React.FC<MenuBarProps> = ({
         >
           <Lock className="h-3.5 w-3.5" style={{ color: "var(--np-accent)" }} />
           <span>Read-Only Mode</span>
+        </div>
+      ) : isMarkdownPreview ? (
+        <div
+          className="flex flex-1 items-center justify-center gap-1.5 px-2 text-[12px]"
+          style={{ color: "var(--np-muted)" }}
+        >
+          <BookOpen className="h-3.5 w-3.5" style={{ color: "var(--np-accent)" }} />
+          <span>Markdown Preview</span>
         </div>
       ) : (
         <>
@@ -871,24 +893,24 @@ export const MenuBar: React.FC<MenuBarProps> = ({
         </div>
       )}
 
-      {/* Right: Markdown Preview toggle + Attach Media dropdown + Share + Settings gear */}
+      {/* Right: Markdown Preview toggle (for .md files) + Attach Media dropdown + Share + Settings gear */}
       <div className="flex shrink-0 items-center gap-0.5">
-        <button
-          type="button"
-          onClick={() => toggleMarkdownPreview()}
-          title={isMarkdownPreview ? "Back to Editor (Ctrl+Shift+M)" : "View as formatted Markdown (Ctrl+Shift+M)"}
-          className={`flex h-7 items-center gap-1 rounded px-2 text-[11.5px] font-medium transition-colors ${
-            isMarkdownPreview
-              ? "bg-[#0067c0]/15 text-[#0067c0] dark:bg-[#4cc2ff]/20 dark:text-[#4cc2ff]"
-              : "hover:bg-black/5 dark:hover:bg-white/10"
-          }`}
-          style={!isMarkdownPreview ? { color: "var(--np-muted)" } : undefined}
-        >
-          <BookOpen className="h-3.5 w-3.5" />
-          {(currentCodeLanguage === "markdown" || isMarkdownPreview) && (
+        {(currentCodeLanguage === "markdown" || isMarkdownPreview) && (
+          <button
+            type="button"
+            onClick={() => toggleMarkdownPreview()}
+            title={isMarkdownPreview ? "Back to Editor (Ctrl+Shift+M)" : "View as formatted Markdown (Ctrl+Shift+M)"}
+            className={`flex h-7 items-center gap-1 rounded px-2 text-[11.5px] font-medium transition-colors ${
+              isMarkdownPreview
+                ? "bg-[#0067c0]/15 text-[#0067c0] dark:bg-[#4cc2ff]/20 dark:text-[#4cc2ff]"
+                : "hover:bg-black/5 dark:hover:bg-white/10"
+            }`}
+            style={!isMarkdownPreview ? { color: "var(--np-muted)" } : undefined}
+          >
+            <BookOpen className="h-3.5 w-3.5" />
             <span>{isMarkdownPreview ? "Edit" : "Markdown"}</span>
-          )}
-        </button>
+          </button>
+        )}
         {!isCodeFile && !isReadOnly && (
           <div className="relative">
           <button

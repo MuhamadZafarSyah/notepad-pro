@@ -18,7 +18,7 @@ import Color from "@tiptap/extension-color";
 import Highlight from "@tiptap/extension-highlight";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { BookOpen, Copy, ExternalLink, FilePlus2, Lock, Pencil, Youtube } from "lucide-react";
+import { Copy, ExternalLink, FilePlus2, Lock, Youtube } from "lucide-react";
 import {
   LocalAudioNode,
   LocalImageNode,
@@ -44,6 +44,7 @@ import { BlockFocusExtension } from "./blockFocusExtension";
 import { FindHighlightExtension, findHighlightKey } from "./findHighlight";
 import { SecretMark, secretRevealKey } from "./secretMarkExtension";
 import { SecretFloatingPill } from "./SecretFloatingPill";
+import { MarkdownPreviewView } from "./MarkdownPreviewView";
 import {
   SlashCommandMenu,
   buildSlashCommands,
@@ -57,7 +58,7 @@ import {
   EMPTY_DOC_JSON,
 } from "../../lib/tauriApi";
 import { isNotepadProShareLink } from "../../lib/shareNote";
-import { markdownToHtml } from "../../lib/markdownRenderer";
+import { docJsonToMarkdownSource, markdownToHtml } from "../../lib/markdownRenderer";
 import { buildYoutubeWatchUrl, parseYoutubeVideoId } from "../../lib/youtube";
 import {
   detectLanguageFromFileName,
@@ -129,7 +130,6 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       openSharedLink,
       duplicateNoteAsEditable,
       markdownPreviewMap,
-      toggleMarkdownPreview,
       showToast,
     } = useAppStore();
 
@@ -1022,7 +1022,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
     const cssFontFamily = fontFamily.includes(",") ? fontFamily : `"${fontFamily}", sans-serif`;
     const markdownHtml = React.useMemo(() => {
       if (!isMarkdownPreview || !activeNote) return "";
-      const rawText = docJsonToPlainText(activeNote.contentJson || EMPTY_DOC_JSON);
+      const rawText = docJsonToMarkdownSource(activeNote.contentJson || EMPTY_DOC_JSON);
       return markdownToHtml(rawText);
     }, [isMarkdownPreview, activeNote]);
 
@@ -1131,31 +1131,6 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
           </div>
         )}
 
-        {isMarkdownPreview && activeNote && (
-          <div
-            className="no-print sticky top-0 z-20 flex items-center justify-between gap-2 border-b px-6 py-1.5 text-[12px] select-none"
-            style={{
-              backgroundColor: "var(--np-surface)",
-              borderColor: "var(--np-border)",
-              color: "var(--np-text)",
-            }}
-          >
-            <div className="flex items-center gap-2">
-              <BookOpen className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--np-accent)" }} aria-hidden="true" />
-              <span className="font-medium">Markdown Preview</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => toggleMarkdownPreview(activeNote.id)}
-              className="flex h-6 items-center gap-1 rounded-md border px-2 text-[11.5px] transition-colors hover:bg-black/5 dark:hover:bg-white/10"
-              style={{ borderColor: "var(--np-border)" }}
-            >
-              <Pencil className="h-3 w-3" aria-hidden="true" />
-              <span>Edit</span>
-            </button>
-          </div>
-        )}
-
         <div
           className={`print-editor-pad min-h-full px-6 py-4 ${
             isMarkdownPreview
@@ -1177,12 +1152,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             fontSize: `${effectiveFontSize}px`,
           }}
         >
-          {isMarkdownPreview && (
-            <div
-              className="winpad-editor winpad-markdown-preview"
-              dangerouslySetInnerHTML={{ __html: markdownHtml }}
-            />
-          )}
+          {isMarkdownPreview && <MarkdownPreviewView html={markdownHtml} />}
           <div className={isMarkdownPreview ? "hidden" : undefined}>
             <SelectionBubbleMenu editor={editor} />
             <EditorContent editor={editor} />
