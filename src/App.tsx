@@ -409,11 +409,7 @@ export const App: React.FC = () => {
       </div>
 
       {!zenMode && <StatusBar />}
-      <CommandPalette
-        editor={editorInstance}
-        onExportPdf={handleExportPdf}
-        onInsertYoutube={() => editorRef.current?.insertYoutubePrompt()}
-      />
+      <CommandPalette editor={editorInstance} />
       <SettingsModal />
       <ShareModal />
       <OpenSharedLinkModal />

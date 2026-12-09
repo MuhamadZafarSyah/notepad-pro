@@ -1,25 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
-import {
-  BookOpen,
-  FilePlus,
-  FileText,
-  FolderOpen,
-  Maximize2,
-  Pin,
-  Search,
-  Settings,
-  Share2,
-  Sparkles,
-  Youtube,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+import { FileText, FolderOpen, Search } from "lucide-react";
 import { useAppStore } from "../stores/useAppStore";
 
 interface PaletteItem {
   id: string;
-  section: "Notes & Recent" | "Groups" | "Commands";
+  section: "Notes & Recent" | "Groups";
   title: string;
   subtitle?: string;
   shortcut?: string;
@@ -29,15 +15,9 @@ interface PaletteItem {
 
 interface CommandPaletteProps {
   editor: Editor | null;
-  onExportPdf: () => void;
-  onInsertYoutube: () => void;
 }
 
-export const CommandPalette: React.FC<CommandPaletteProps> = ({
-  editor,
-  onExportPdf,
-  onInsertYoutube,
-}) => {
+export const CommandPalette: React.FC<CommandPaletteProps> = ({ editor }) => {
   const {
     commandPaletteOpen,
     setCommandPaletteOpen,
@@ -45,25 +25,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     groups,
     openTabIds,
     activeTabId,
-    wordWrap,
-    statusBarVisible,
-    alwaysOnTop,
-    zenMode,
-    zoomLevel,
-    markdownPreviewMap,
     openNoteInTab,
     createNewTab,
-    openExternalFile,
-    saveActiveNote,
-    toggleSidebar,
-    toggleMarkdownPreview,
-    toggleAlwaysOnTop,
-    toggleZenMode,
-    setFindOpen,
-    setSettingsOpen,
-    setShareOpen,
-    setOpenLinkModalOpen,
-    updateSettings,
   } = useAppStore();
 
   const [query, setQuery] = useState("");
@@ -78,9 +41,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   }, [commandPaletteOpen]);
-
-  const activeNote = notes.find((n) => n.id === activeTabId);
-  const isMarkdownPreview = !!(activeNote && markdownPreviewMap[activeNote.id]);
 
   const allItems = useMemo<PaletteItem[]>(() => {
     const groupMap = new Map(groups.map((g) => [g.id, g.name]));
@@ -120,175 +80,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       run: () => void createNewTab(g.id),
     }));
 
-    const commandItems: PaletteItem[] = [
-      {
-        id: "cmd-new-tab",
-        section: "Commands",
-        title: "New tab",
-        shortcut: "Ctrl+T",
-        icon: <FilePlus className="h-3.5 w-3.5 opacity-80" />,
-        run: () => void createNewTab(),
-      },
-      {
-        id: "cmd-open-file",
-        section: "Commands",
-        title: "Open file from computer...",
-        shortcut: "Ctrl+O",
-        icon: <FolderOpen className="h-3.5 w-3.5 opacity-80" />,
-        run: () => void openExternalFile(),
-      },
-      {
-        id: "cmd-save",
-        section: "Commands",
-        title: "Save note",
-        shortcut: "Ctrl+S",
-        icon: <FileText className="h-3.5 w-3.5 opacity-80" />,
-        run: () => void saveActiveNote(false),
-      },
-      {
-        id: "cmd-md-preview",
-        section: "Commands",
-        title: isMarkdownPreview ? "Exit Markdown Preview" : "View as Markdown Preview",
-        shortcut: "Ctrl+Shift+M",
-        icon: <BookOpen className="h-3.5 w-3.5 opacity-80" />,
-        run: () => toggleMarkdownPreview(),
-      },
-      {
-        id: "cmd-zen",
-        section: "Commands",
-        title: zenMode ? "Exit Zen / Focus Mode" : "Enter Zen / Focus Mode",
-        shortcut: "F11",
-        icon: <Maximize2 className="h-3.5 w-3.5 opacity-80" />,
-        run: () => toggleZenMode(),
-      },
-      {
-        id: "cmd-pin-window",
-        section: "Commands",
-        title: alwaysOnTop ? "Unpin Window (Always on Top)" : "Pin Window on Top",
-        icon: <Pin className="h-3.5 w-3.5 opacity-80" />,
-        run: () => void toggleAlwaysOnTop(),
-      },
-      {
-        id: "cmd-sidebar",
-        section: "Commands",
-        title: "Toggle Groups Sidebar",
-        shortcut: "Ctrl+\\",
-        icon: <FolderOpen className="h-3.5 w-3.5 opacity-80" />,
-        run: () => toggleSidebar(),
-      },
-      {
-        id: "cmd-find",
-        section: "Commands",
-        title: "Find in note",
-        shortcut: "Ctrl+F",
-        icon: <Search className="h-3.5 w-3.5 opacity-80" />,
-        run: () => setFindOpen(true, false),
-      },
-      {
-        id: "cmd-replace",
-        section: "Commands",
-        title: "Find & Replace",
-        shortcut: "Ctrl+H",
-        icon: <Search className="h-3.5 w-3.5 opacity-80" />,
-        run: () => setFindOpen(true, true),
-      },
-      {
-        id: "cmd-youtube",
-        section: "Commands",
-        title: "Embed YouTube video...",
-        icon: <Youtube className="h-3.5 w-3.5 text-[#ff0000]" />,
-        run: () => onInsertYoutube(),
-      },
-      {
-        id: "cmd-word-wrap",
-        section: "Commands",
-        title: wordWrap ? "Disable Word Wrap" : "Enable Word Wrap",
-        icon: <Sparkles className="h-3.5 w-3.5 opacity-80" />,
-        run: () => updateSettings({ wordWrap: !wordWrap }),
-      },
-      {
-        id: "cmd-status-bar",
-        section: "Commands",
-        title: statusBarVisible ? "Hide Status Bar" : "Show Status Bar",
-        icon: <Sparkles className="h-3.5 w-3.5 opacity-80" />,
-        run: () => updateSettings({ statusBarVisible: !statusBarVisible }),
-      },
-      {
-        id: "cmd-zoom-in",
-        section: "Commands",
-        title: "Zoom In",
-        shortcut: "Ctrl++",
-        icon: <ZoomIn className="h-3.5 w-3.5 opacity-80" />,
-        run: () => updateSettings({ zoomLevel: Math.min(250, zoomLevel + 10) }),
-      },
-      {
-        id: "cmd-zoom-out",
-        section: "Commands",
-        title: "Zoom Out",
-        shortcut: "Ctrl+-",
-        icon: <ZoomOut className="h-3.5 w-3.5 opacity-80" />,
-        run: () => updateSettings({ zoomLevel: Math.max(50, zoomLevel - 10) }),
-      },
-      {
-        id: "cmd-share",
-        section: "Commands",
-        title: "Share note (Read-Only)...",
-        icon: <Share2 className="h-3.5 w-3.5 opacity-80" />,
-        run: () => setShareOpen(true),
-      },
-      {
-        id: "cmd-open-link",
-        section: "Commands",
-        title: "Open shared link...",
-        shortcut: "Ctrl+Shift+O",
-        icon: <Share2 className="h-3.5 w-3.5 opacity-80" />,
-        run: () => setOpenLinkModalOpen(true),
-      },
-      {
-        id: "cmd-export-pdf",
-        section: "Commands",
-        title: "Export as PDF...",
-        shortcut: "Ctrl+P",
-        icon: <FileText className="h-3.5 w-3.5 opacity-80" />,
-        run: () => onExportPdf(),
-      },
-      {
-        id: "cmd-settings",
-        section: "Commands",
-        title: "Open Settings",
-        icon: <Settings className="h-3.5 w-3.5 opacity-80" />,
-        run: () => setSettingsOpen(true),
-      },
-    ];
-
-    return [...noteItems, ...groupItems, ...commandItems];
-  }, [
-    notes,
-    groups,
-    openTabIds,
-    activeTabId,
-    isMarkdownPreview,
-    zenMode,
-    alwaysOnTop,
-    wordWrap,
-    statusBarVisible,
-    zoomLevel,
-    openNoteInTab,
-    createNewTab,
-    openExternalFile,
-    saveActiveNote,
-    toggleMarkdownPreview,
-    toggleZenMode,
-    toggleAlwaysOnTop,
-    toggleSidebar,
-    setFindOpen,
-    onInsertYoutube,
-    updateSettings,
-    setShareOpen,
-    setOpenLinkModalOpen,
-    onExportPdf,
-    setSettingsOpen,
-  ]);
+    return [...noteItems, ...groupItems];
+  }, [notes, groups, openTabIds, activeTabId, openNoteInTab, createNewTab]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -324,10 +117,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
   };
 
-  const sections: Array<"Notes & Recent" | "Groups" | "Commands"> = [
+  const sections: Array<"Notes & Recent" | "Groups"> = [
     "Notes & Recent",
     "Groups",
-    "Commands",
   ];
 
   let flatIdx = -1;
@@ -375,7 +167,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search notes, recent files, groups, or commands..."
+            placeholder="Search notes, recent files, or groups..."
             className="min-w-0 flex-1 bg-transparent text-[13.5px] outline-none"
           />
           <span
@@ -389,7 +181,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         <div ref={listRef} className="winpad-canvas-scroll flex-1 overflow-y-auto p-1.5">
           {filtered.length === 0 ? (
             <div className="px-3 py-6 text-center text-[12.5px]" style={{ color: "var(--np-muted)" }}>
-              No matching notes or commands
+              No matching notes or groups
             </div>
           ) : (
             sections.map((sec) => {
