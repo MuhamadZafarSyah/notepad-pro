@@ -835,7 +835,7 @@ body,
   border: 1px solid color-mix(in srgb, var(--np-accent) 20%, transparent);
   background-color: color-mix(in srgb, var(--np-accent) 11%, transparent);
   cursor: pointer;
-  filter: blur(5.5px);
+  filter: blur(6px);
   user-select: none;
   -webkit-user-select: none;
   transition:
@@ -846,7 +846,7 @@ body,
 }
 
 .winpad-secret:hover {
-  filter: blur(3.5px);
+  filter: blur(6px);
   background-color: color-mix(in srgb, var(--np-accent) 18%, transparent);
   border-color: color-mix(in srgb, var(--np-accent) 45%, transparent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--np-accent) 12%, transparent);

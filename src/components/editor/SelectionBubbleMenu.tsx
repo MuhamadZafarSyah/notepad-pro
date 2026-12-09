@@ -409,7 +409,7 @@ export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({ editor
           {subMenu === "link" && (
             <form
               onSubmit={applyLink}
-              className="absolute top-full right-0 z-50 mt-1.5 flex w-64 items-center gap-1.5 rounded-xl border p-2 shadow-2xl"
+              className="absolute top-full right-0 z-50 mt-1.5 flex w-72 max-w-[calc(100vw-32px)] items-center gap-1.5 rounded-xl border p-2 shadow-2xl"
               style={{
                 backgroundColor: "var(--np-surface)",
                 borderColor: "var(--np-border)",
@@ -421,7 +421,7 @@ export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({ editor
                 placeholder="https://..."
                 value={linkInput}
                 onChange={(e) => setLinkInput(e.target.value)}
-                className="flex-1 rounded border px-2 py-1 text-[12px] outline-none"
+                className="min-w-0 flex-1 rounded border px-2 py-1 text-[12px] outline-none"
                 style={{
                   backgroundColor: "var(--np-canvas)",
                   borderColor: "var(--np-border)",
@@ -429,8 +429,11 @@ export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({ editor
               />
               <button
                 type="submit"
-                className="rounded px-2.5 py-1 text-[12px] font-medium text-white"
-                style={{ backgroundColor: "var(--np-accent)" }}
+                className="shrink-0 rounded px-2.5 py-1 text-[12px] font-medium"
+                style={{
+                  backgroundColor: "var(--np-accent)",
+                  color: "var(--np-accent-fg)",
+                }}
               >
                 Apply
               </button>

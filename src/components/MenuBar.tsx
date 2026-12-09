@@ -424,7 +424,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
               placeholder="https://example.com"
               value={linkUrl}
               onChange={(e) => setLinkUrl(e.target.value)}
-              className="flex-1 rounded border px-2 py-1 text-[12px] outline-none"
+              className="min-w-0 flex-1 rounded border px-2 py-1 text-[12px] outline-none"
               style={{
                 backgroundColor: "var(--np-canvas)",
                 borderColor: "var(--np-border)",
@@ -432,8 +432,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             />
             <button
               type="submit"
-              className="rounded px-2.5 py-1 text-[12px] font-medium text-white"
-              style={{ backgroundColor: "var(--np-accent)" }}
+              className="shrink-0 rounded px-2.5 py-1 text-[12px] font-medium"
+              style={{
+                backgroundColor: "var(--np-accent)",
+                color: "var(--np-accent-fg)",
+              }}
             >
               Apply
             </button>

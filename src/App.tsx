@@ -37,6 +37,8 @@ export const App: React.FC = () => {
   } = useAppStore();
 
   const editorRef = useRef<NoteEditorHandle>(null);
+  const pinchAccumRef = useRef(0);
+  const pinchResetTimerRef = useRef<number | undefined>(undefined);
   const [editorInstance, setEditorInstance] = useState<Editor | null>(null);
   const [editorTick, setEditorTick] = useState(0);
 
@@ -199,24 +201,9 @@ export const App: React.FC = () => {
       }
     };
 
-    const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-        if (e.deltaY === 0) return;
-        const currentZoom = useAppStore.getState().zoomLevel;
-        const delta = e.deltaY < 0 ? 10 : -10;
-        const nextZoom = Math.min(250, Math.max(50, currentZoom + delta));
-        if (nextZoom !== currentZoom) {
-          updateSettings({ zoomLevel: nextZoom });
-        }
-      }
-    };
-
     window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("wheel", onWheel, { passive: false });
     return () => {
       window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("wheel", onWheel);
     };
   }, [
     activeTabId,
@@ -234,6 +221,93 @@ export const App: React.FC = () => {
     updateSettings,
     zoomLevel,
   ]);
+
+  // Dedicated capture-phase wheel & 2-finger touch listener for Ctrl+Scroll & trackpad pinch-to-zoom
+  useEffect(() => {
+    const applyZoomStep = (stepDelta: number) => {
+      if (stepDelta === 0) return;
+      const currentZoom = useAppStore.getState().zoomLevel;
+      const nextZoom = Math.min(250, Math.max(50, currentZoom + stepDelta));
+      if (nextZoom !== currentZoom) {
+        updateSettings({ zoomLevel: nextZoom });
+      }
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      if (e.deltaY === 0) return;
+
+      const normDeltaY =
+        e.deltaMode === 1
+          ? e.deltaY * 16
+          : e.deltaMode === 2
+          ? e.deltaY * 120
+          : e.deltaY;
+
+      if (Math.abs(normDeltaY) >= 40) {
+        // Discrete mouse wheel notch
+        pinchAccumRef.current = 0;
+        applyZoomStep(normDeltaY < 0 ? 10 : -10);
+      } else {
+        // Trackpad pinch-to-zoom (continuous small deltaY values)
+        pinchAccumRef.current += -normDeltaY;
+        window.clearTimeout(pinchResetTimerRef.current);
+        pinchResetTimerRef.current = window.setTimeout(() => {
+          pinchAccumRef.current = 0;
+        }, 250);
+
+        const threshold = 3;
+        if (Math.abs(pinchAccumRef.current) >= threshold) {
+          const steps = Math.trunc(pinchAccumRef.current / threshold);
+          pinchAccumRef.current -= steps * threshold;
+          applyZoomStep(steps * 5);
+        }
+      }
+    };
+
+    let lastTouchDist: number | null = null;
+    const getTouchDist = (t: TouchList) =>
+      Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        lastTouchDist = getTouchDist(e.touches);
+      } else {
+        lastTouchDist = null;
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || lastTouchDist === null) return;
+      e.preventDefault();
+      const dist = getTouchDist(e.touches);
+      const diff = dist - lastTouchDist;
+      if (Math.abs(diff) >= 14) {
+        const steps = Math.trunc(diff / 14);
+        lastTouchDist = dist;
+        applyZoomStep(steps * 5);
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        lastTouchDist = null;
+      }
+    };
+
+    window.addEventListener("wheel", onWheel, { capture: true, passive: false });
+    window.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
+    window.addEventListener("touchmove", onTouchMove, { capture: true, passive: false });
+    window.addEventListener("touchend", onTouchEnd, { capture: true, passive: true });
+    return () => {
+      window.clearTimeout(pinchResetTimerRef.current);
+      window.removeEventListener("wheel", onWheel, { capture: true });
+      window.removeEventListener("touchstart", onTouchStart, { capture: true });
+      window.removeEventListener("touchmove", onTouchMove, { capture: true });
+      window.removeEventListener("touchend", onTouchEnd, { capture: true });
+    };
+  }, [updateSettings]);
 
   if (!initialized) {
     return (
