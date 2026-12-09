@@ -12,6 +12,46 @@ import type { FontStyleInfo, SystemFontFamily } from "../types/note";
 
 const FONT_SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72];
 
+interface ToggleSwitchProps {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+}
+
+const ToggleSwitch: React.FC<ToggleSwitchProps> = ({ checked, onChange, label }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={label}
+    onClick={() => onChange(!checked)}
+    className="flex shrink-0 items-center gap-2 rounded-full py-0.5 pl-1 pr-0.5 transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0067c0]"
+  >
+    <span
+      className="text-[11.5px] font-medium tabular-nums"
+      style={{ color: checked ? "var(--np-text)" : "var(--np-muted)" }}
+    >
+      {checked ? "On" : "Off"}
+    </span>
+    <span
+      className="relative inline-flex h-[20px] w-[38px] items-center rounded-full border transition-colors duration-150"
+      style={{
+        backgroundColor: checked ? "var(--np-accent)" : "transparent",
+        borderColor: checked ? "var(--np-accent)" : "var(--np-muted)",
+      }}
+    >
+      <span
+        className={`inline-block h-[12px] w-[12px] rounded-full transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          checked ? "translate-x-[21px]" : "translate-x-[3px]"
+        }`}
+        style={{
+          backgroundColor: checked ? "var(--np-accent-fg)" : "var(--np-muted)",
+        }}
+      />
+    </span>
+  </button>
+);
+
 let cachedSystemFonts: SystemFontFamily[] | null = null;
 
 export const SettingsModal: React.FC = () => {
@@ -26,6 +66,8 @@ export const SettingsModal: React.FC = () => {
     wordWrap,
     statusBarVisible,
     autoSaveOnSwitch,
+    sidebarHoverPeek,
+    setSidebarHoverPeek,
     updateSettings,
     showToast,
   } = useAppStore();
@@ -148,12 +190,15 @@ export const SettingsModal: React.FC = () => {
 
   return (
     <div
-      className="winpad-animate-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[1px]"
+      className="winpad-animate-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3 backdrop-blur-[1px]"
       onClick={() => setSettingsOpen(false)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setSettingsOpen(false);
+      }}
     >
       <div
         ref={dropdownRef}
-        className="winpad-animate-modal max-h-[88vh] w-[540px] overflow-y-auto rounded-xl border p-5 shadow-2xl"
+        className="winpad-animate-modal flex max-h-[86vh] w-[540px] max-w-full flex-col overflow-hidden rounded-2xl border shadow-2xl"
         style={{
           backgroundColor: "var(--np-surface)",
           borderColor: "var(--np-border)",
@@ -161,18 +206,28 @@ export const SettingsModal: React.FC = () => {
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-[16px] font-semibold">Settings</h2>
+        <div
+          className="flex shrink-0 items-center justify-between border-b px-5 py-3.5"
+          style={{ borderColor: "var(--np-border)" }}
+        >
+          <div>
+            <h2 className="text-[15.5px] font-semibold leading-tight">Settings</h2>
+            <p className="text-[11.5px]" style={{ color: "var(--np-muted)" }}>
+              Customize editor appearance and workspace behavior
+            </p>
+          </div>
           <button
             type="button"
+            title="Close Settings (Esc)"
+            aria-label="Close Settings"
             onClick={() => setSettingsOpen(false)}
-            className="rounded p-1 hover:bg-black/5 dark:hover:bg-white/10"
+            className="rounded-lg p-1.5 transition-colors hover:bg-black/8 dark:hover:bg-white/10"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-4 text-[13px]">
+        <div className="winpad-canvas-scroll flex-1 space-y-3.5 overflow-y-auto px-5 py-4 text-[13px]">
           {/* App Theme */}
           <div
             className="flex items-center justify-between rounded-lg border px-4 py-3"
@@ -442,41 +497,61 @@ export const SettingsModal: React.FC = () => {
 
           {/* Toggles */}
           <div
-            className="space-y-3 rounded-lg border px-4 py-3"
+            className="divide-y rounded-lg border px-4"
             style={{ backgroundColor: "var(--np-canvas)", borderColor: "var(--np-border)" }}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between py-2.5">
               <span className="font-medium">Word wrap</span>
-              <input
-                type="checkbox"
+              <ToggleSwitch
+                label="Word wrap"
                 checked={wordWrap}
-                onChange={(e) => updateSettings({ wordWrap: e.target.checked })}
-                className="h-4 w-4 accent-[#0067c0]"
+                onChange={(next) => updateSettings({ wordWrap: next })}
               />
             </div>
 
-            <div className="flex items-center justify-between">
+            <div
+              className="flex items-center justify-between py-2.5"
+              style={{ borderColor: "var(--np-border)" }}
+            >
               <span className="font-medium">Show status bar</span>
-              <input
-                type="checkbox"
+              <ToggleSwitch
+                label="Show status bar"
                 checked={statusBarVisible}
-                onChange={(e) => updateSettings({ statusBarVisible: e.target.checked })}
-                className="h-4 w-4 accent-[#0067c0]"
+                onChange={(next) => updateSettings({ statusBarVisible: next })}
               />
             </div>
 
-            <div className="flex items-center justify-between gap-3">
+            <div
+              className="flex items-center justify-between gap-3 py-2.5"
+              style={{ borderColor: "var(--np-border)" }}
+            >
+              <div>
+                <div className="font-medium">Left-edge hover to peek sidebar</div>
+                <div className="text-[11.5px]" style={{ color: "var(--np-muted)" }}>
+                  Show sidebar automatically when moving mouse to the left edge
+                </div>
+              </div>
+              <ToggleSwitch
+                label="Left-edge hover to peek sidebar"
+                checked={sidebarHoverPeek}
+                onChange={(next) => setSidebarHoverPeek(next)}
+              />
+            </div>
+
+            <div
+              className="flex items-center justify-between gap-3 py-2.5"
+              style={{ borderColor: "var(--np-border)" }}
+            >
               <div>
                 <div className="font-medium">Auto-save on tab switch & exit</div>
                 <div className="text-[11.5px]" style={{ color: "var(--np-muted)" }}>
                   Automatically save notes when switching tabs or closing app
                 </div>
               </div>
-              <input
-                type="checkbox"
+              <ToggleSwitch
+                label="Auto-save on tab switch & exit"
                 checked={autoSaveOnSwitch}
-                onChange={(e) => updateSettings({ autoSaveOnSwitch: e.target.checked })}
-                className="h-4 w-4 shrink-0 accent-[#0067c0]"
+                onChange={(next) => updateSettings({ autoSaveOnSwitch: next })}
               />
             </div>
           </div>

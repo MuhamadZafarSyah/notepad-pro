@@ -7,6 +7,8 @@ import {
   AlignRight,
   ChevronDown,
   Code,
+  Eye,
+  EyeOff,
   IndentDecrease,
   IndentIncrease,
   Link2,
@@ -241,6 +243,18 @@ export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({ editor
           className={`${btnClass(editor.isActive("code"))} w-7`}
         >
           <Code className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          title={editor.isActive("secret") ? "Unblur Password (Ctrl+Shift+H)" : "Blur / Hide Password (Ctrl+Shift+H)"}
+          onClick={() => editor.chain().focus().toggleMark("secret").run()}
+          className={`${btnClass(editor.isActive("secret"))} w-7`}
+        >
+          {editor.isActive("secret") ? (
+            <Eye className="h-3.5 w-3.5" />
+          ) : (
+            <EyeOff className="h-3.5 w-3.5" />
+          )}
         </button>
 
         <span className="mx-0.5 h-4 w-px bg-current opacity-15" />

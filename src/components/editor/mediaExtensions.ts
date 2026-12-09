@@ -3,6 +3,7 @@ import { ReactNodeViewRenderer } from "@tiptap/react";
 import { ImageBlockView } from "./ImageBlockView";
 import { VideoBlockView } from "./VideoBlockView";
 import { AudioBlockView } from "./AudioBlockView";
+import { YoutubeBlockView } from "./YoutubeBlockView";
 
 export type MediaAlign = "left" | "center" | "right";
 
@@ -93,5 +94,34 @@ export const LocalAudioNode = Node.create({
 
   addNodeView() {
     return ReactNodeViewRenderer(AudioBlockView, { as: "span" });
+  },
+});
+
+export const YoutubeEmbedNode = Node.create({
+  name: "youtubeEmbed",
+  group: "inline",
+  inline: true,
+  atom: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      videoId: { default: "" },
+      url: { default: "" },
+      width: { default: 560 },
+      widthPct: { default: null },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'span[data-type="youtube-embed"], div[data-type="youtube-embed"]' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ["span", mergeAttributes(HTMLAttributes, { "data-type": "youtube-embed" })];
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(YoutubeBlockView, { as: "span" });
   },
 });

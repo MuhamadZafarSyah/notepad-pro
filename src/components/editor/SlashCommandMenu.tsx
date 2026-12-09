@@ -3,6 +3,7 @@ import type { Editor } from "@tiptap/react";
 import {
   CheckSquare,
   Code2,
+  EyeOff,
   Heading1,
   Heading2,
   Heading3,
@@ -14,6 +15,7 @@ import {
   Table as TableIcon,
   Type,
   Video,
+  Youtube,
 } from "lucide-react";
 
 export interface SlashCommandItem {
@@ -31,6 +33,7 @@ export function buildSlashCommands(handlers: {
   onInsertImage: () => Promise<void>;
   onInsertVideo: () => Promise<void>;
   onInsertAudio: () => Promise<void>;
+  onInsertYoutube: () => void;
 }): SlashCommandItem[] {
   return [
     {
@@ -130,6 +133,27 @@ export function buildSlashCommands(handlers: {
         ed.chain().focus().deleteRange(range).toggleCodeBlock().run(),
     },
     {
+      id: "password",
+      section: "Basic blocks",
+      title: "Password / Secret",
+      description: "Inline blurred text (click to show/hide)",
+      shortcut: "CTRL-SHIFT-H",
+      keywords: ["password", "secret", "blur", "hide", "sandi", "rahasia"],
+      icon: <EyeOff className="h-4 w-4" />,
+      run: (ed, range) => {
+        ed.chain()
+          .focus()
+          .deleteRange(range)
+          .insertContent({
+            type: "text",
+            text: "password",
+            marks: [{ type: "secret" }],
+          })
+          .setTextSelection({ from: range.from, to: range.from + 8 })
+          .run();
+      },
+    },
+    {
       id: "table",
       section: "Basic blocks",
       title: "Table",
@@ -178,6 +202,18 @@ export function buildSlashCommands(handlers: {
       run: (ed, range) => {
         ed.chain().focus().deleteRange(range).run();
         void handlers.onInsertAudio();
+      },
+    },
+    {
+      id: "youtube",
+      section: "Media",
+      title: "YouTube",
+      description: "Embed a YouTube video from URL",
+      keywords: ["youtube", "yt", "video", "embed", "stream"],
+      icon: <Youtube className="h-4 w-4" />,
+      run: (ed, range) => {
+        ed.chain().focus().deleteRange(range).run();
+        handlers.onInsertYoutube();
       },
     },
   ];

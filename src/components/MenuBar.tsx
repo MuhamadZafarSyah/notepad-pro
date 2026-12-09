@@ -5,6 +5,7 @@ import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  BookOpen,
   ChevronDown,
   Code2,
   ImagePlus,
@@ -20,6 +21,7 @@ import {
   Share2,
   Table as TableIcon,
   Video,
+  Youtube,
 } from "lucide-react";
 import { useAppStore } from "../stores/useAppStore";
 import {
@@ -36,6 +38,7 @@ interface MenuBarProps {
   onInsertImage: () => void;
   onInsertVideo: () => void;
   onInsertAudio: () => void;
+  onInsertYoutube: () => void;
   onExportPdf: () => void;
   onPasteImage: () => void;
   onUndo: () => void;
@@ -46,7 +49,6 @@ interface MenuBarProps {
 type MenuKey =
   | "file"
   | "edit"
-  | "insert"
   | "view"
   | "styles"
   | "lists"
@@ -80,6 +82,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
   onInsertImage,
   onInsertVideo,
   onInsertAudio,
+  onInsertYoutube,
   onExportPdf,
   onPasteImage,
   onUndo,
@@ -93,6 +96,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
     statusBarVisible,
     sidebarOpen,
     zoomLevel,
+    markdownPreviewMap,
     createNewTab,
     openExternalFile,
     saveActiveNote,
@@ -102,12 +106,14 @@ export const MenuBar: React.FC<MenuBarProps> = ({
     setShareOpen,
     setOpenLinkModalOpen,
     toggleSidebar,
+    toggleMarkdownPreview,
     updateSettings,
   } = useAppStore();
 
   const activeNote = notes.find((n) => n.id === activeTabId);
   const isReadOnly = !!activeNote?.readOnly;
   const isCodeFile = !!activeNote && isCodeFormat(activeNote.format);
+  const isMarkdownPreview = !!(activeNote && markdownPreviewMap[activeNote.id]);
   const inCodeBlock = !!editor?.isActive("codeBlock");
   const currentCodeLanguage =
     (editor?.getAttributes("codeBlock")?.language as string | undefined) ||
@@ -692,7 +698,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             className={menuBtnClass("file")}
             onClick={() => setOpenMenu(openMenu === "file" ? null : "file")}
             onMouseEnter={() =>
-              openMenu && ["file", "edit", "insert", "view"].includes(openMenu) && setOpenMenu("file")
+              openMenu && ["file", "edit", "view"].includes(openMenu) && setOpenMenu("file")
             }
           >
             File
@@ -728,7 +734,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             className={menuBtnClass("edit")}
             onClick={() => setOpenMenu(openMenu === "edit" ? null : "edit")}
             onMouseEnter={() =>
-              openMenu && ["file", "edit", "insert", "view"].includes(openMenu) && setOpenMenu("edit")
+              openMenu && ["file", "edit", "view"].includes(openMenu) && setOpenMenu("edit")
             }
           >
             Edit
@@ -752,35 +758,6 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           )}
         </div>
 
-        {/* Insert */}
-        <div className="relative">
-          <button
-            type="button"
-            className={menuBtnClass("insert")}
-            onClick={() => setOpenMenu(openMenu === "insert" ? null : "insert")}
-            onMouseEnter={() =>
-              openMenu && ["file", "edit", "insert", "view"].includes(openMenu) && setOpenMenu("insert")
-            }
-          >
-            Insert
-          </button>
-          {openMenu === "insert" && (
-            <div
-              className="winpad-animate-pop absolute top-full left-0 z-50 mt-1 w-64 rounded-lg border p-1 shadow-lg"
-              style={{
-                backgroundColor: "var(--np-surface)",
-                borderColor: "var(--np-border)",
-              }}
-            >
-              {renderItem("Image from computer...", "", onInsertImage)}
-              {renderItem("Video from computer...", "", onInsertVideo)}
-              {renderItem("Audio from computer...", "", onInsertAudio)}
-              <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
-              {renderItem("Paste image from clipboard", "Ctrl+V", onPasteImage)}
-            </div>
-          )}
-        </div>
-
         {/* View */}
         <div className="relative">
           <button
@@ -788,7 +765,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             className={menuBtnClass("view")}
             onClick={() => setOpenMenu(openMenu === "view" ? null : "view")}
             onMouseEnter={() =>
-              openMenu && ["file", "edit", "insert", "view"].includes(openMenu) && setOpenMenu("view")
+              openMenu && ["file", "edit", "view"].includes(openMenu) && setOpenMenu("view")
             }
           >
             View
@@ -823,6 +800,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({
                 "",
                 () => updateSettings({ wordWrap: !wordWrap }),
                 wordWrap
+              )}
+              {renderItem(
+                "Markdown preview",
+                "Ctrl+Shift+M",
+                () => toggleMarkdownPreview(),
+                isMarkdownPreview
               )}
             </div>
           )}
@@ -885,8 +868,24 @@ export const MenuBar: React.FC<MenuBarProps> = ({
         </div>
       )}
 
-      {/* Right: Single clean Attach Media dropdown + Share + Settings gear */}
+      {/* Right: Markdown Preview toggle + Attach Media dropdown + Share + Settings gear */}
       <div className="flex shrink-0 items-center gap-0.5">
+        <button
+          type="button"
+          onClick={() => toggleMarkdownPreview()}
+          title={isMarkdownPreview ? "Back to Editor (Ctrl+Shift+M)" : "View as formatted Markdown (Ctrl+Shift+M)"}
+          className={`flex h-7 items-center gap-1 rounded px-2 text-[11.5px] font-medium transition-colors ${
+            isMarkdownPreview
+              ? "bg-[#0067c0]/15 text-[#0067c0] dark:bg-[#4cc2ff]/20 dark:text-[#4cc2ff]"
+              : "hover:bg-black/5 dark:hover:bg-white/10"
+          }`}
+          style={!isMarkdownPreview ? { color: "var(--np-muted)" } : undefined}
+        >
+          <BookOpen className="h-3.5 w-3.5" />
+          {(currentCodeLanguage === "markdown" || isMarkdownPreview) && (
+            <span>{isMarkdownPreview ? "Edit" : "Markdown"}</span>
+          )}
+        </button>
         {!isCodeFile && !isReadOnly && (
           <div className="relative">
           <button
@@ -934,6 +933,25 @@ export const MenuBar: React.FC<MenuBarProps> = ({
               >
                 <Music className="h-3.5 w-3.5 opacity-75" />
                 <span>Audio...</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => runAndClose(onInsertYoutube)}
+                className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-[12.5px] hover:bg-black/5 dark:hover:bg-white/10"
+              >
+                <Youtube className="h-3.5 w-3.5 opacity-75" />
+                <span>YouTube video...</span>
+              </button>
+              <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
+              <button
+                type="button"
+                onClick={() => runAndClose(onPasteImage)}
+                className="flex w-full items-center justify-between gap-2 rounded px-2.5 py-1.5 text-left text-[12.5px] hover:bg-black/5 dark:hover:bg-white/10"
+              >
+                <span>Paste image</span>
+                <span className="text-[11px]" style={{ color: "var(--np-muted)" }}>
+                  Ctrl+V
+                </span>
               </button>
             </div>
           )}

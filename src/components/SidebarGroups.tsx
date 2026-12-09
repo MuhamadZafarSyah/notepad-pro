@@ -28,6 +28,7 @@ type DragPayload =
 export const SidebarGroups: React.FC = () => {
   const {
     sidebarOpen,
+    sidebarHoverPeek,
     groups,
     notes,
     activeTabId,
@@ -75,14 +76,14 @@ export const SidebarGroups: React.FC = () => {
   } | null>(null);
   const suppressNextClickRef = useRef(false);
 
-  const isVisible = sidebarOpen || hoverPeek;
-  const isFloatingPeek = !sidebarOpen && hoverPeek;
+  const isVisible = sidebarOpen || (sidebarHoverPeek && hoverPeek);
+  const isFloatingPeek = !sidebarOpen && sidebarHoverPeek && hoverPeek;
 
   useEffect(() => {
-    if (sidebarOpen) {
+    if (sidebarOpen || !sidebarHoverPeek) {
       setHoverPeek(false);
     }
-  }, [sidebarOpen]);
+  }, [sidebarOpen, sidebarHoverPeek]);
 
   const scheduleClosePeek = () => {
     if (sidebarOpen || activeDragRef.current) return;
@@ -99,7 +100,7 @@ export const SidebarGroups: React.FC = () => {
 
   // Reliable left-edge hover detection all the way to x = 0, with instant close outside sidebar
   useEffect(() => {
-    if (sidebarOpen) return;
+    if (sidebarOpen || !sidebarHoverPeek) return;
 
     const onWindowMouseMove = (e: MouseEvent) => {
       const container = sidebarRef.current?.parentElement;
@@ -132,7 +133,7 @@ export const SidebarGroups: React.FC = () => {
       window.removeEventListener("mousemove", onWindowMouseMove);
       document.removeEventListener("mouseleave", onDocMouseLeave);
     };
-  }, [sidebarOpen]);
+  }, [sidebarOpen, sidebarHoverPeek]);
 
   const filteredNotes = useMemo(() => {
     const persistent = notes.filter((n) => !n.readOnly);
@@ -384,7 +385,7 @@ export const SidebarGroups: React.FC = () => {
       />
 
       {/* Full-height left-edge hover trigger right at x = 0 when sidebar is collapsed */}
-      {!sidebarOpen && (
+      {!sidebarOpen && sidebarHoverPeek && (
         <div
           onMouseEnter={() => {
             setHoverPeek(true);

@@ -53,6 +53,21 @@ function renderHighlightedCodeReact(code: string, language: string | null): Reac
   }
 }
 
+function ShareSecretSpan({ children }: { children: React.ReactNode }) {
+  const [revealed, setRevealed] = useState(false);
+  return (
+    <span
+      className={`winpad-secret ${revealed ? "winpad-secret-revealed" : ""}`}
+      data-secret="true"
+      data-revealed={revealed ? "true" : "false"}
+      title="Click to show / hide"
+      onClick={() => setRevealed((v) => !v)}
+    >
+      {children}
+    </span>
+  );
+}
+
 function renderMarkedText(text: string, marks: ShareMark[] | undefined, key: string): React.ReactNode {
   let node: React.ReactNode = text;
   if (!marks || marks.length === 0) return <React.Fragment key={key}>{node}</React.Fragment>;
@@ -75,6 +90,9 @@ function renderMarkedText(text: string, marks: ShareMark[] | undefined, key: str
         break;
       case "code":
         node = <code key={mkKey}>{node}</code>;
+        break;
+      case "secret":
+        node = <ShareSecretSpan key={mkKey}>{node}</ShareSecretSpan>;
         break;
       case "link": {
         const href = isSafeShareHref(m.attrs?.href);

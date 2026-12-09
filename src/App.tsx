@@ -30,6 +30,7 @@ export const App: React.FC = () => {
     openExternalFile,
     saveActiveNote,
     toggleSidebar,
+    toggleMarkdownPreview,
     setFindOpen,
     setOpenLinkModalOpen,
     updateSettings,
@@ -174,6 +175,9 @@ export const App: React.FC = () => {
         e.preventDefault();
         if (e.repeat) return;
         toggleSidebar();
+      } else if (ctrl && e.shiftKey && keyLower === "m") {
+        e.preventDefault();
+        toggleMarkdownPreview();
       } else if (ctrl && keyLower === "f") {
         e.preventDefault();
         setFindOpen(true, false);
@@ -195,8 +199,25 @@ export const App: React.FC = () => {
       }
     };
 
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        if (e.deltaY === 0) return;
+        const currentZoom = useAppStore.getState().zoomLevel;
+        const delta = e.deltaY < 0 ? 10 : -10;
+        const nextZoom = Math.min(250, Math.max(50, currentZoom + delta));
+        if (nextZoom !== currentZoom) {
+          updateSettings({ zoomLevel: nextZoom });
+        }
+      }
+    };
+
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("wheel", onWheel);
+    };
   }, [
     activeTabId,
     closeTab,
@@ -209,6 +230,7 @@ export const App: React.FC = () => {
     setFindOpen,
     setOpenLinkModalOpen,
     toggleSidebar,
+    toggleMarkdownPreview,
     updateSettings,
     zoomLevel,
   ]);
@@ -233,6 +255,7 @@ export const App: React.FC = () => {
         onInsertImage={() => void editorRef.current?.insertImageFromPicker()}
         onInsertVideo={() => void editorRef.current?.insertVideoFromPicker()}
         onInsertAudio={() => void editorRef.current?.insertAudioFromPicker()}
+        onInsertYoutube={() => editorRef.current?.insertYoutubePrompt()}
         onExportPdf={handleExportPdf}
         onPasteImage={() => void editorRef.current?.pasteImageFromClipboard()}
         onUndo={() => editorRef.current?.getEditor()?.chain().focus().undo().run()}

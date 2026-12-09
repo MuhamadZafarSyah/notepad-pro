@@ -7,10 +7,15 @@ import {
   isVideoPath,
 } from "../../lib/tauriApi";
 
-export type MediaNodeTypeName = "localImage" | "localVideo" | "localAudio";
+export type MediaNodeTypeName = "localImage" | "localVideo" | "localAudio" | "youtubeEmbed";
 
 export function isMediaNodeName(name: string): name is MediaNodeTypeName {
-  return name === "localImage" || name === "localVideo" || name === "localAudio";
+  return (
+    name === "localImage" ||
+    name === "localVideo" ||
+    name === "localAudio" ||
+    name === "youtubeEmbed"
+  );
 }
 
 export function buildMediaNodeAttrs(

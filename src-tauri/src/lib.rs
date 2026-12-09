@@ -47,6 +47,7 @@ pub fn run() {
             media::save_base64_image,
             media::check_files_exist,
             media::reveal_in_explorer,
+            media::open_external_url,
             media::run_media_cleanup,
             media::read_image_as_data_url,
             media::read_media_file_bytes,

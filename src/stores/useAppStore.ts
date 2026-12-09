@@ -40,6 +40,7 @@ interface AppStore {
   pendingCloseNoteId: string | null;
 
   sidebarOpen: boolean;
+  sidebarHoverPeek: boolean;
   theme: "system" | "light" | "dark";
   wordWrap: boolean;
   statusBarVisible: boolean;
@@ -53,6 +54,7 @@ interface AppStore {
   findOpen: boolean;
   findReplaceMode: boolean;
   findFocusTick: number;
+  markdownPreviewMap: Record<string, boolean>;
   settingsOpen: boolean;
   shareOpen: boolean;
   openLinkModalOpen: boolean;
@@ -89,6 +91,8 @@ interface AppStore {
   flushAutoSaveOnExit: () => Promise<void>;
 
   toggleSidebar: () => void;
+  setSidebarHoverPeek: (enabled: boolean) => void;
+  toggleMarkdownPreview: (noteId?: string) => void;
   setFindOpen: (open: boolean, replaceMode?: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setShareOpen: (open: boolean) => void;
@@ -206,6 +210,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   pendingCloseNoteId: null,
 
   sidebarOpen: false,
+  sidebarHoverPeek: localStorage.getItem("winpad_sidebar_hover_peek") !== "false",
   theme: "system",
   wordWrap: true,
   statusBarVisible: true,
@@ -219,6 +224,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   findOpen: false,
   findReplaceMode: false,
   findFocusTick: 0,
+  markdownPreviewMap: {},
   settingsOpen: false,
   shareOpen: false,
   openLinkModalOpen: false,
@@ -999,6 +1005,24 @@ export const useAppStore = create<AppStore>((set, get) => ({
   toggleSidebar: () => {
     set((s) => ({ sidebarOpen: !s.sidebarOpen }));
     get().persistSession();
+  },
+
+  setSidebarHoverPeek: (enabled: boolean) => {
+    localStorage.setItem("winpad_sidebar_hover_peek", String(enabled));
+    set({ sidebarHoverPeek: enabled });
+  },
+
+  toggleMarkdownPreview: (noteId?: string) => {
+    set((s) => {
+      const targetId = noteId ?? s.activeTabId;
+      if (!targetId) return s;
+      return {
+        markdownPreviewMap: {
+          ...s.markdownPreviewMap,
+          [targetId]: !s.markdownPreviewMap[targetId],
+        },
+      };
+    });
   },
 
   setFindOpen: (open: boolean, replaceMode = false) => {

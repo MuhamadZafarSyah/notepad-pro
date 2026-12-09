@@ -18,11 +18,12 @@ import Color from "@tiptap/extension-color";
 import Highlight from "@tiptap/extension-highlight";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { Copy, FilePlus2, Lock } from "lucide-react";
+import { BookOpen, Copy, ExternalLink, FilePlus2, Lock, Pencil, Youtube } from "lucide-react";
 import {
   LocalAudioNode,
   LocalImageNode,
   LocalVideoNode,
+  YoutubeEmbedNode,
 } from "./mediaExtensions";
 import {
   buildMediaNodeSpec,
@@ -41,6 +42,8 @@ import {
 import { WinPadCodeBlock } from "./codeBlockExtension";
 import { BlockFocusExtension } from "./blockFocusExtension";
 import { FindHighlightExtension, findHighlightKey } from "./findHighlight";
+import { SecretMark, secretRevealKey } from "./secretMarkExtension";
+import { SecretFloatingPill } from "./SecretFloatingPill";
 import {
   SlashCommandMenu,
   buildSlashCommands,
@@ -54,6 +57,8 @@ import {
   EMPTY_DOC_JSON,
 } from "../../lib/tauriApi";
 import { isNotepadProShareLink } from "../../lib/shareNote";
+import { markdownToHtml } from "../../lib/markdownRenderer";
+import { buildYoutubeWatchUrl, parseYoutubeVideoId } from "../../lib/youtube";
 import {
   detectLanguageFromFileName,
   detectLanguageFromFormat,
@@ -90,6 +95,7 @@ export interface NoteEditorHandle {
   insertImageFromPicker: () => Promise<void>;
   insertVideoFromPicker: () => Promise<void>;
   insertAudioFromPicker: () => Promise<void>;
+  insertYoutubePrompt: () => void;
   pasteImageFromClipboard: () => Promise<void>;
   insertTimestamp: () => void;
 }
@@ -122,12 +128,15 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       openExternalFilePath,
       openSharedLink,
       duplicateNoteAsEditable,
+      markdownPreviewMap,
+      toggleMarkdownPreview,
       showToast,
     } = useAppStore();
 
     const activeNote = notes.find((n) => n.id === activeTabId);
     const isReadOnly = !!activeNote?.readOnly;
     const isCodeFile = !!activeNote && isCodeFormat(activeNote.format);
+    const isMarkdownPreview = !!(activeNote && markdownPreviewMap[activeNote.id]);
     const activeCodeLanguage = activeNote
       ? detectLanguageFromFormat(activeNote.format) ??
         detectLanguageFromFileName(activeNote.filePath ?? activeNote.title)
@@ -146,6 +155,10 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
 
     const [dragHover, setDragHover] = useState(false);
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+    const [pendingLinkUrl, setPendingLinkUrl] = useState<string | null>(null);
+    const [youtubeModalOpen, setYoutubeModalOpen] = useState(false);
+    const [youtubeUrlInput, setYoutubeUrlInput] = useState("");
+    const [youtubeError, setYoutubeError] = useState<string | null>(null);
     const [tabSwitchTick, setTabSwitchTick] = useState(0);
 
     const [slashState, setSlashState] = useState<{
@@ -169,10 +182,12 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       insertImage: () => Promise<void>;
       insertVideo: () => Promise<void>;
       insertAudio: () => Promise<void>;
+      insertYoutube: () => void;
     }>({
       insertImage: async () => {},
       insertVideo: async () => {},
       insertAudio: async () => {},
+      insertYoutube: () => {},
     });
 
     const slashCommands = React.useMemo(
@@ -181,6 +196,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
           onInsertImage: () => pickerRefs.current.insertImage(),
           onInsertVideo: () => pickerRefs.current.insertVideo(),
           onInsertAudio: () => pickerRefs.current.insertAudio(),
+          onInsertYoutube: () => pickerRefs.current.insertYoutube(),
         }),
       []
     );
@@ -259,11 +275,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         const fullText = ed.state.doc.textBetween(0, ed.state.doc.content.size, "\n", "");
         let mediaCount = 0;
         ed.state.doc.descendants((node) => {
-          if (
-            node.type.name === "localImage" ||
-            node.type.name === "localVideo" ||
-            node.type.name === "localAudio"
-          ) {
+          if (isMediaNodeName(node.type.name)) {
             mediaCount += 1;
           }
         });
@@ -342,6 +354,9 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         Link.configure({
           openOnClick: false,
           autolink: true,
+          HTMLAttributes: {
+            title: "Ctrl+Click to open link",
+          },
         }),
         Underline,
         TextStyle,
@@ -364,9 +379,11 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         }),
         BlockFocusExtension,
         FindHighlightExtension,
+        SecretMark,
         LocalImageNode,
         LocalVideoNode,
         LocalAudioNode,
+        YoutubeEmbedNode,
       ],
       content: normalizeMediaDocJson(
         activeNote
@@ -913,11 +930,49 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       [insertMediaFromPicker]
     );
 
+    const insertYoutubePrompt = useCallback(() => {
+      if (isCodeFileRef.current) {
+        showToast("Code files do not support embedded media. Use a .npro note.");
+        return;
+      }
+      setYoutubeUrlInput("");
+      setYoutubeError(null);
+      setYoutubeModalOpen(true);
+    }, [showToast]);
+
+    const handleConfirmYoutubeEmbed = useCallback(
+      (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!editor) return;
+        const videoId = parseYoutubeVideoId(youtubeUrlInput);
+        if (!videoId) {
+          setYoutubeError("Paste a valid YouTube URL (watch, youtu.be, or shorts).");
+          return;
+        }
+        insertInlineMediaSpecs(editor, [
+          {
+            type: "youtubeEmbed",
+            attrs: {
+              videoId,
+              url: buildYoutubeWatchUrl(videoId),
+              width: 560,
+              widthPct: null,
+            },
+          },
+        ]);
+        setYoutubeModalOpen(false);
+        setYoutubeUrlInput("");
+        setYoutubeError(null);
+      },
+      [editor, youtubeUrlInput]
+    );
+
     useEffect(() => {
       pickerRefs.current.insertImage = insertImageFromPicker;
       pickerRefs.current.insertVideo = insertVideoFromPicker;
       pickerRefs.current.insertAudio = insertAudioFromPicker;
-    }, [insertAudioFromPicker, insertImageFromPicker, insertVideoFromPicker]);
+      pickerRefs.current.insertYoutube = insertYoutubePrompt;
+    }, [insertAudioFromPicker, insertImageFromPicker, insertVideoFromPicker, insertYoutubePrompt]);
 
     const pasteImageFromClipboard = useCallback(async () => {
       if (!editor) return;
@@ -948,6 +1003,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         insertImageFromPicker,
         insertVideoFromPicker,
         insertAudioFromPicker,
+        insertYoutubePrompt,
         pasteImageFromClipboard,
         insertTimestamp,
       }),
@@ -956,6 +1012,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         insertAudioFromPicker,
         insertImageFromPicker,
         insertVideoFromPicker,
+        insertYoutubePrompt,
         pasteImageFromClipboard,
         insertTimestamp,
       ]
@@ -963,11 +1020,39 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
 
     const effectiveFontSize = Math.round((fontSize * zoomLevel) / 100);
     const cssFontFamily = fontFamily.includes(",") ? fontFamily : `"${fontFamily}", sans-serif`;
+    const markdownHtml = React.useMemo(() => {
+      if (!isMarkdownPreview || !activeNote) return "";
+      const rawText = docJsonToPlainText(activeNote.contentJson || EMPTY_DOC_JSON);
+      return markdownToHtml(rawText);
+    }, [isMarkdownPreview, activeNote]);
+
+    useEffect(() => {
+      if (isMarkdownPreview && scrollContainerRef.current) {
+        scrollContainerRef.current.scrollLeft = 0;
+      }
+    }, [isMarkdownPreview]);
 
     return (
       <div
         ref={scrollContainerRef}
         onScroll={() => saveCurrentCursorState(activeNoteIdRef.current, editor)}
+        onClickCapture={(e) => {
+          const anchor = (e.target as HTMLElement | null)?.closest?.(
+            "a[href]"
+          ) as HTMLAnchorElement | null;
+          if (!anchor) return;
+          const href = anchor.getAttribute("href")?.trim();
+          if (!href) return;
+          if (isMarkdownPreview || e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (isNotepadProShareLink(href)) {
+              void openSharedLinkRef.current(href);
+            } else {
+              setPendingLinkUrl(href);
+            }
+          }
+        }}
         onPasteCapture={(e) => {
           const pasted = e.clipboardData?.getData("text/plain")?.trim() ?? "";
           if (pasted && isNotepadProShareLink(pasted)) {
@@ -976,10 +1061,17 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             void openSharedLinkRef.current(pasted);
           }
         }}
-        className="print-scroll-reset relative flex-1 overflow-auto"
+        className={`print-scroll-reset winpad-canvas-scroll relative flex-1 ${
+          isMarkdownPreview ? "overflow-y-auto overflow-x-hidden" : "overflow-auto"
+        }`}
         style={{ backgroundColor: "var(--np-canvas)", color: "var(--np-text)" }}
         onClick={(e) => {
           if (e.target === e.currentTarget) {
+            if (editor && (secretRevealKey.getState(editor.state)?.length ?? 0) > 0) {
+              editor.view.dispatch(
+                editor.state.tr.setMeta(secretRevealKey, { clearAll: true })
+              );
+            }
             editor?.commands.focus("end");
           }
         }}
@@ -1039,10 +1131,39 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
           </div>
         )}
 
+        {isMarkdownPreview && activeNote && (
+          <div
+            className="no-print sticky top-0 z-20 flex items-center justify-between gap-2 border-b px-6 py-1.5 text-[12px] select-none"
+            style={{
+              backgroundColor: "var(--np-surface)",
+              borderColor: "var(--np-border)",
+              color: "var(--np-text)",
+            }}
+          >
+            <div className="flex items-center gap-2">
+              <BookOpen className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--np-accent)" }} aria-hidden="true" />
+              <span className="font-medium">Markdown Preview</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => toggleMarkdownPreview(activeNote.id)}
+              className="flex h-6 items-center gap-1 rounded-md border px-2 text-[11.5px] transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              style={{ borderColor: "var(--np-border)" }}
+            >
+              <Pencil className="h-3 w-3" aria-hidden="true" />
+              <span>Edit</span>
+            </button>
+          </div>
+        )}
+
         <div
           className={`print-editor-pad min-h-full px-6 py-4 ${
-            wordWrap ? "whitespace-pre-wrap" : "whitespace-pre"
-          } ${isCodeFile ? "winpad-code-file" : ""} ${
+            isMarkdownPreview
+              ? "whitespace-normal"
+              : `${wordWrap ? "whitespace-pre-wrap" : "whitespace-pre"} ${
+                  isCodeFile ? "winpad-code-file" : ""
+                }`
+          } ${
             tabSwitchTick > 0
               ? tabSwitchTick % 2 === 0
                 ? "winpad-editor-switch-a"
@@ -1056,8 +1177,16 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
             fontSize: `${effectiveFontSize}px`,
           }}
         >
-          <SelectionBubbleMenu editor={editor} />
-          <EditorContent editor={editor} />
+          {isMarkdownPreview && (
+            <div
+              className="winpad-editor winpad-markdown-preview"
+              dangerouslySetInnerHTML={{ __html: markdownHtml }}
+            />
+          )}
+          <div className={isMarkdownPreview ? "hidden" : undefined}>
+            <SelectionBubbleMenu editor={editor} />
+            <EditorContent editor={editor} />
+          </div>
         </div>
 
         <SlashCommandMenu
@@ -1075,6 +1204,161 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         />
 
         <DocDropLineIndicator />
+
+        <SecretFloatingPill
+          editor={editor}
+          containerRef={scrollContainerRef}
+          onToast={showToast}
+        />
+
+        {/* Embed YouTube Video Modal */}
+        {youtubeModalOpen && (
+          <div
+            className="no-print winpad-animate-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[1px]"
+            onClick={() => setYoutubeModalOpen(false)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setYoutubeModalOpen(false);
+            }}
+          >
+            <form
+              onSubmit={handleConfirmYoutubeEmbed}
+              onClick={(e) => e.stopPropagation()}
+              className="winpad-animate-modal w-[420px] max-w-[calc(100vw-32px)] rounded-xl border p-4 shadow-2xl"
+              style={{
+                backgroundColor: "var(--np-surface)",
+                borderColor: "var(--np-border)",
+                color: "var(--np-text)",
+              }}
+            >
+              <div className="mb-1.5 flex items-center gap-2">
+                <Youtube className="h-4 w-4 shrink-0 text-[#ff0000]" aria-hidden="true" />
+                <h3 className="text-[14px] font-semibold">Embed YouTube Video</h3>
+              </div>
+              <p className="mb-2.5 text-[12px]" style={{ color: "var(--np-muted)" }}>
+                Paste a YouTube video link (youtube.com/watch?v=..., youtu.be/..., or shorts/...):
+              </p>
+              <input
+                type="text"
+                autoFocus
+                value={youtubeUrlInput}
+                onChange={(e) => {
+                  setYoutubeUrlInput(e.target.value);
+                  if (youtubeError) setYoutubeError(null);
+                }}
+                placeholder="https://www.youtube.com/watch?v=..."
+                className="mb-2 w-full rounded-lg border px-3 py-2 text-[12.5px] outline-none focus:border-[#0067c0] dark:focus:border-[#4cc2ff]"
+                style={{
+                  backgroundColor: "var(--np-canvas)",
+                  borderColor: "var(--np-border)",
+                }}
+              />
+              {youtubeError && (
+                <p className="mb-2.5 text-[11.5px] text-red-500">{youtubeError}</p>
+              )}
+              <div className="mt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setYoutubeModalOpen(false)}
+                  className="rounded-md border px-3 py-1.5 text-[12px] hover:bg-black/5 dark:hover:bg-white/10"
+                  style={{ borderColor: "var(--np-border)" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-[12px] font-medium text-white transition-opacity hover:opacity-90"
+                  style={{ backgroundColor: "var(--np-accent)" }}
+                >
+                  <Youtube className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Embed Video</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Ctrl+Click / Markdown Preview Link Redirect Popup */}
+        {pendingLinkUrl && (
+          <div
+            className="no-print winpad-animate-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[1px]"
+            onClick={() => setPendingLinkUrl(null)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setPendingLinkUrl(null);
+            }}
+          >
+            <div
+              className="winpad-animate-modal w-[420px] max-w-[calc(100vw-32px)] rounded-xl border p-4 shadow-2xl"
+              style={{
+                backgroundColor: "var(--np-surface)",
+                borderColor: "var(--np-border)",
+                color: "var(--np-text)",
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-1.5 flex items-center gap-2">
+                <ExternalLink
+                  className="h-4 w-4 shrink-0"
+                  style={{ color: "var(--np-accent)" }}
+                  aria-hidden="true"
+                />
+                <h3 className="text-[14px] font-semibold">Open external link?</h3>
+              </div>
+              <p className="mb-2.5 text-[12px]" style={{ color: "var(--np-muted)" }}>
+                This link will open in your default web browser:
+              </p>
+              <div
+                className="mb-4 max-h-24 overflow-y-auto rounded-lg border px-3 py-2 font-mono text-[11.5px] break-all select-all"
+                style={{
+                  backgroundColor: "var(--np-canvas)",
+                  borderColor: "var(--np-border)",
+                }}
+              >
+                {pendingLinkUrl}
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = pendingLinkUrl;
+                    setPendingLinkUrl(null);
+                    void api
+                      .writeClipboardText(url)
+                      .catch(() => navigator.clipboard.writeText(url))
+                      .then(() => showToast("Link copied to clipboard."));
+                  }}
+                  className="rounded-md border px-3 py-1.5 text-[12px] hover:bg-black/5 dark:hover:bg-white/10"
+                  style={{ borderColor: "var(--np-border)" }}
+                >
+                  Copy URL
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingLinkUrl(null)}
+                  className="rounded-md border px-3 py-1.5 text-[12px] hover:bg-black/5 dark:hover:bg-white/10"
+                  style={{ borderColor: "var(--np-border)" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => {
+                    const url = pendingLinkUrl;
+                    setPendingLinkUrl(null);
+                    void api.openExternalUrl(url).catch((err) => {
+                      showToast(err instanceof Error ? err.message : String(err));
+                    });
+                  }}
+                  className="flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-[12px] font-medium text-white transition-opacity hover:opacity-90"
+                  style={{ backgroundColor: "var(--np-accent)" }}
+                >
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Open Link</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Drag & Drop overlay */}
         {dragHover && (
@@ -1179,6 +1463,22 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
                 </button>
               )}
 
+              {!isReadOnly && !isCodeFile && hasTextSelection && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    editor?.chain().focus().toggleMark("secret").run();
+                  }}
+                  className={menuItemClass}
+                >
+                  <span>{editor?.isActive("secret") ? "Unblur Password" : "Blur Password"}</span>
+                  <span className="text-[11px]" style={{ color: "var(--np-muted)" }}>
+                    Ctrl+Shift+H
+                  </span>
+                </button>
+              )}
+
               <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
 
               <button
@@ -1247,6 +1547,16 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
                     type="button"
                     onClick={() => {
                       setContextMenu(null);
+                      insertYoutubePrompt();
+                    }}
+                    className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
+                  >
+                    Embed YouTube video...
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextMenu(null);
                       void pasteImageFromClipboard();
                     }}
                     className="w-full rounded px-3 py-1.5 text-left hover:bg-black/5 dark:hover:bg-white/10"
@@ -1258,7 +1568,23 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
                 isReadOnly &&
                 activeNote && (
                   <>
-                    <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
+                    {!isReadOnly && !isCodeFile && hasTextSelection && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    editor?.chain().focus().toggleMark("secret").run();
+                  }}
+                  className={menuItemClass}
+                >
+                  <span>{editor?.isActive("secret") ? "Unblur Password" : "Blur Password"}</span>
+                  <span className="text-[11px]" style={{ color: "var(--np-muted)" }}>
+                    Ctrl+Shift+H
+                  </span>
+                </button>
+              )}
+
+              <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
                     <button
                       type="button"
                       onClick={() => {
@@ -1276,7 +1602,23 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
 
               {!isReadOnly && editor?.isActive("table") && (
                 <>
-                  <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
+                  {!isReadOnly && !isCodeFile && hasTextSelection && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    editor?.chain().focus().toggleMark("secret").run();
+                  }}
+                  className={menuItemClass}
+                >
+                  <span>{editor?.isActive("secret") ? "Unblur Password" : "Blur Password"}</span>
+                  <span className="text-[11px]" style={{ color: "var(--np-muted)" }}>
+                    Ctrl+Shift+H
+                  </span>
+                </button>
+              )}
+
+              <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
                   <button
                     type="button"
                     onClick={() => {

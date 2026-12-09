@@ -149,6 +149,34 @@ pub fn reveal_in_explorer(path: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Opens an external http(s) or mailto URL in the system's default browser/handler.
+#[tauri::command]
+pub fn open_external_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    if !lower.starts_with("https://")
+        && !lower.starts_with("http://")
+        && !lower.starts_with("mailto:")
+    {
+        return Err("Only http, https, or mailto links are supported.".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", trimmed])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| format!("Failed to open link: {e}"))?;
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = trimmed;
+    }
+    Ok(())
+}
+
 /// Recursively collects all `src` / `sourcePath` media paths referenced in a TipTap JSON document.
 fn collect_media_paths(node: &Value, out: &mut HashSet<String>) {
     match node {

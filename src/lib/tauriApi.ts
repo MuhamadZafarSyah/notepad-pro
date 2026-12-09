@@ -33,6 +33,7 @@ export const api = {
   checkFilesExist: (paths: string[]) =>
     invoke<Record<string, boolean>>("check_files_exist", { paths }),
   revealInExplorer: (path: string) => invoke<void>("reveal_in_explorer", { path }),
+  openExternalUrl: (url: string) => invoke<void>("open_external_url", { url }),
   runMediaCleanup: () => invoke<number>("run_media_cleanup"),
   readImageAsDataUrl: (path: string) =>
     invoke<string>("read_image_as_data_url", { path }),
@@ -100,6 +101,7 @@ export const EMPTY_DOC_JSON = JSON.stringify({
 interface TipTapNodeLike {
   type?: string;
   text?: string;
+  attrs?: Record<string, unknown>;
   content?: TipTapNodeLike[];
 }
 
@@ -113,6 +115,10 @@ export function docJsonToPlainText(contentJson: string): string {
       if (node.type === "localImage") return "[Image]";
       if (node.type === "localVideo") return "[Video]";
       if (node.type === "localAudio") return "[Audio]";
+      if (node.type === "youtubeEmbed") {
+        const url = node.attrs?.url;
+        return typeof url === "string" && url ? url : "[YouTube]";
+      }
       if (node.type === "mediaRow") {
         return (node.content ?? []).map(extractText).join(" ");
       }
@@ -142,7 +148,8 @@ export function docJsonHasMedia(contentJson: string): boolean {
       if (
         n.type === "localImage" ||
         n.type === "localVideo" ||
-        n.type === "localAudio"
+        n.type === "localAudio" ||
+        n.type === "youtubeEmbed"
       ) {
         return true;
       }

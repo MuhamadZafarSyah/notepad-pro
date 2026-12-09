@@ -75,6 +75,38 @@ body,
   height: 0;
 }
 
+/* Subtle, unobtrusive scrollbar for the main editor canvas */
+.winpad-canvas-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--np-muted) 40%, transparent) transparent;
+  scrollbar-gutter: stable;
+}
+
+.winpad-canvas-scroll::-webkit-scrollbar {
+  display: block;
+  width: 8px;
+  height: 8px;
+}
+
+.winpad-canvas-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.winpad-canvas-scroll::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--np-muted) 35%, transparent);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.winpad-canvas-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--np-muted) 65%, transparent);
+}
+
+.winpad-canvas-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 /* TipTap editor styling matching Windows 11 Notepad Rich Formatting */
 .print-editor-pad,
 .winpad-editor,
@@ -792,4 +824,180 @@ body,
   .winpad-editor p.is-editor-empty:first-child::before {
     display: none !important;
   }
+}
+
+/* Inline blurred password / secret mark */
+.winpad-secret {
+  display: inline;
+  padding: 1px 6px;
+  margin: 0 2px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--np-accent) 20%, transparent);
+  background-color: color-mix(in srgb, var(--np-accent) 11%, transparent);
+  cursor: pointer;
+  filter: blur(5.5px);
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    filter 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.winpad-secret:hover {
+  filter: blur(3.5px);
+  background-color: color-mix(in srgb, var(--np-accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--np-accent) 45%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--np-accent) 12%, transparent);
+}
+
+.winpad-secret.winpad-secret-revealed,
+.winpad-secret-revealed .winpad-secret,
+.winpad-secret:has(.winpad-secret-revealed),
+.winpad-secret.winpad-secret-revealed:hover,
+.winpad-secret-revealed .winpad-secret:hover,
+.winpad-secret:has(.winpad-secret-revealed):hover {
+  filter: none !important;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  background-color: color-mix(in srgb, var(--np-accent) 9%, transparent);
+  border-color: color-mix(in srgb, var(--np-accent) 40%, transparent);
+  border-bottom-style: dashed;
+  box-shadow: none;
+}
+
+/* Formatted Markdown Preview */
+.winpad-markdown-preview {
+  white-space: normal;
+  width: 100%;
+  max-width: 860px;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.winpad-markdown-preview h1,
+.winpad-markdown-preview h2,
+.winpad-markdown-preview h3,
+.winpad-markdown-preview h4,
+.winpad-markdown-preview h5,
+.winpad-markdown-preview h6 {
+  font-weight: 600;
+  line-height: 1.3;
+  margin-top: 1.1em;
+  margin-bottom: 0.4em;
+}
+
+.winpad-markdown-preview h1 {
+  font-size: 1.75em;
+  border-bottom: 1px solid var(--np-border);
+  padding-bottom: 0.25em;
+}
+
+.winpad-markdown-preview h2 {
+  font-size: 1.4em;
+  border-bottom: 1px solid var(--np-border);
+  padding-bottom: 0.2em;
+}
+
+.winpad-markdown-preview h3 {
+  font-size: 1.18em;
+}
+
+.winpad-markdown-preview p {
+  margin: 0.55em 0;
+}
+
+.winpad-markdown-preview ul,
+.winpad-markdown-preview ol {
+  margin: 0.5em 0;
+  padding-left: 1.5em;
+}
+
+.winpad-markdown-preview ul {
+  list-style-type: disc;
+}
+
+.winpad-markdown-preview ol {
+  list-style-type: decimal;
+}
+
+.winpad-markdown-preview ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.25em;
+}
+
+.winpad-markdown-preview ul[data-type="taskList"] li label {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.winpad-markdown-preview blockquote {
+  margin: 0.75em 0;
+  padding: 0.3em 0.9em;
+  border-left: 3px solid var(--np-accent);
+  color: var(--np-muted);
+  background: color-mix(in srgb, var(--np-surface) 60%, transparent);
+  border-radius: 0 6px 6px 0;
+}
+
+.winpad-markdown-preview code {
+  font-family: "Cascadia Code", "Consolas", monospace;
+  font-size: 0.9em;
+  padding: 0.12em 0.35em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--np-border) 45%, transparent);
+}
+
+.winpad-markdown-preview pre {
+  margin: 0.75em 0;
+  padding: 0.75em 1em;
+  border-radius: 8px;
+  border: 1px solid var(--np-border);
+  background: var(--np-surface);
+  max-width: 100%;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.winpad-markdown-preview pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.winpad-markdown-preview .winpad-md-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 0.75em 0;
+}
+
+.winpad-markdown-preview table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0;
+}
+
+.winpad-markdown-preview th,
+.winpad-markdown-preview td {
+  border: 1px solid var(--np-border);
+  padding: 0.45em 0.75em;
+  text-align: left;
+}
+
+.winpad-markdown-preview th {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--np-surface) 80%, transparent);
+}
+
+.winpad-markdown-preview hr {
+  border: none;
+  border-top: 1px solid var(--np-border);
+  margin: 1em 0;
+}
+
+.winpad-markdown-preview a {
+  color: var(--np-accent);
+  text-decoration: underline;
 }
