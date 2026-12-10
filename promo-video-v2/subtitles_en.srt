@@ -1,0 +1,47 @@
+1
+00:00:00,600 --> 00:00:03,600
+Notepad Pro just got its biggest update.
+
+2
+00:00:03,600 --> 00:00:05,400
+Version two.
+
+3
+00:00:06,600 --> 00:00:09,125
+First drafts are always messy.
+
+4
+00:00:12,200 --> 00:00:15,000
+Select the text, and press Ctrl+J.
+
+5
+00:00:15,000 --> 00:00:21,618
+The new AI assistant improves, summarizes or translates it, right inside your note.
+
+6
+00:00:24,300 --> 00:00:28,955
+Secret text stays hidden. No account, no API key.
+
+7
+00:00:29,100 --> 00:00:31,920
+Ctrl+K jumps to any note.
+
+8
+00:00:34,500 --> 00:00:37,488
+Mermaid code turns into a diagram.
+
+9
+00:00:40,800 --> 00:00:44,667
+Press F11, and everything else disappears.
+
+10
+00:00:47,400 --> 00:00:51,200
+Need a reference? Pin it on top of every window.
+
+11
+00:00:53,400 --> 00:00:58,800
+Notepad Pro 2.0. Free and open source, for Windows.
+
+12
+00:00:59,100 --> 00:01:03,600
+Download it from the link on screen.

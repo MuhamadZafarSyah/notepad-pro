@@ -1,0 +1,14 @@
+[
+ {"id":"l01","text":"Notepad Pro just got its biggest update.","voice":"am_michael","speed":0.95},
+ {"id":"l02","text":"Version two.","voice":"am_michael","speed":0.92},
+ {"id":"l03","text":"First drafts are always messy.","voice":"am_michael","speed":0.95},
+ {"id":"l04","text":"Select the text, and press Control J.","voice":"am_michael","speed":0.95,"sub":"Select the text, and press Ctrl+J."},
+ {"id":"l05","text":"The new AI assistant improves, summarizes or translates it, right inside your note.","voice":"am_michael","speed":0.97},
+ {"id":"l06","text":"Secret text stays hidden. No account, no API key.","voice":"am_michael","speed":0.95},
+ {"id":"l07","text":"Control K jumps to any note.","voice":"am_michael","speed":0.95,"sub":"Ctrl+K jumps to any note."},
+ {"id":"l08","text":"Mermaid code turns into a diagram.","voice":"am_michael","speed":0.95},
+ {"id":"l09","text":"Press F eleven, and everything else disappears.","voice":"am_michael","speed":0.95,"sub":"Press F11, and everything else disappears."},
+ {"id":"l10","text":"Need a reference? Pin it on top of every window.","voice":"am_michael","speed":0.95},
+ {"id":"l11","text":"Notepad Pro two point oh. Free and open source, for Windows.","voice":"am_michael","speed":0.95,"sub":"Notepad Pro 2.0. Free and open source, for Windows."},
+ {"id":"l12","text":"Download it from the link on screen.","voice":"am_michael","speed":0.95}
+]

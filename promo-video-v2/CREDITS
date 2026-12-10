@@ -1,0 +1,10 @@
+Notepad Pro 2.0 — update film (Dark Tech Keynote style, sequel to the v1.5 launch film)
+
+Product: Notepad Pro by Muhamad Zafar Syah (notepadpro.zafarsyah.my.id, github.com/MuhamadZafarSyah/notepad-pro).
+Interface: the real Notepad Pro 2.0 frontend (tag v2.0.0), run in a browser with mocked Tauri IPC and demo notes, captured frame by frame. AI answers in the capture are a scripted stand-in for the proxy so no request reached Gemini; the panel, diff view, quota line and secret notice are the app's own UI. The editor's Consolas is substituted by JetBrains Mono and Segoe UI by Inter. Spelling underlines and the browser window behind "Always on Top" are drawn in code.
+Voice: Kokoro TTS (kokoro-onnx, voice "am_michael"), Apache-2.0 model weights, generated offline.
+Music: original score written for this film.
+Samples (CC0 1.0): Versilian Community Sample Library (Versilian Studios) — marimba, vibraphone, bowed vibraphone, glockenspiel.
+Sound effects: synthesised procedurally in code (no recordings).
+Fonts (SIL Open Font License 1.1): Inter and Inter Tight (The Inter Project Authors), JetBrains Mono (The JetBrains Mono Project Authors). Licence texts in fonts/.
+Tools: Lemo-Opuscar film library (rendering, sampler, mixing and mastering tools).

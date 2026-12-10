@@ -1,0 +1,47 @@
+1
+00:00:00,600 --> 00:00:03,262
+Draf pertama selalu berantakan.
+
+2
+00:00:03,600 --> 00:00:07,321
+Salah ketik di mana-mana, kalimatnya kepanjangan.
+
+3
+00:00:10,500 --> 00:00:13,314
+Kenalkan, Notepad Pro versi 2.
+
+4
+00:00:13,500 --> 00:00:16,800
+Sekarang ada asisten AI di dalam catatan.
+
+5
+00:00:16,800 --> 00:00:21,462
+Pilih teks, tekan Ctrl+J. Rapikan, ringkas, atau terjemahkan.
+
+6
+00:00:23,400 --> 00:00:26,900
+Tanpa akun, dan teks rahasia tetap disembunyikan.
+
+7
+00:00:26,900 --> 00:00:30,415
+Ctrl+K, langsung lompat ke catatan mana pun.
+
+8
+00:00:31,500 --> 00:00:34,365
+Kode Mermaid langsung jadi diagram.
+
+9
+00:00:37,800 --> 00:00:41,753
+Tekan F11 untuk Zen Mode. Semua gangguan hilang.
+
+10
+00:00:43,500 --> 00:00:47,036
+Butuh referensi? Sematkan di atas jendela lain.
+
+11
+00:00:49,200 --> 00:00:54,000
+Notepad Pro versi 2. Open source, untuk Windows.
+
+12
+00:00:54,300 --> 00:01:00,000
+Unduh gratis lewat tautan di layar.

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "landing",
+      "runtimeExecutable": "npx.cmd",
+      "runtimeArgs": ["-y", "serve", "landing", "-l", "4173"],
+      "port": 4173
+    }
+  ]
+}
