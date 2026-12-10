@@ -1,6 +1,6 @@
 [package]
 name = "notepad-pro"
-version = "1.6.0"
+version = "2.0.0"
 description = "Notepad Pro — Rich Media Desktop Notepad"
 authors = ["Notepad Pro"]
 edition = "2021"
