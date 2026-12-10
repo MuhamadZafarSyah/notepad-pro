@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import type { Editor } from "@tiptap/react";
+import { isAiConfigured } from "../../lib/aiClient";
 import {
   CheckSquare,
   Code2,
@@ -12,15 +13,18 @@ import {
   ListOrdered,
   Music,
   Quote,
+  Sparkles,
   Table as TableIcon,
   Type,
   Video,
   Youtube,
 } from "lucide-react";
 
+type SlashSection = "AI" | "Headings" | "Basic blocks" | "Media";
+
 export interface SlashCommandItem {
   id: string;
-  section: "Headings" | "Basic blocks" | "Media";
+  section: SlashSection;
   title: string;
   description: string;
   shortcut?: string;
@@ -34,8 +38,28 @@ export function buildSlashCommands(handlers: {
   onInsertVideo: () => Promise<void>;
   onInsertAudio: () => Promise<void>;
   onInsertYoutube: () => void;
+  onAskAi?: () => void;
 }): SlashCommandItem[] {
+  const aiItems: SlashCommandItem[] =
+    handlers.onAskAi && isAiConfigured()
+      ? [
+          {
+            id: "ai",
+            section: "AI",
+            title: "Ask AI",
+            description: "Use AI on this paragraph",
+            shortcut: "CTRL-J",
+            keywords: ["ai", "ask", "gemini", "summarize", "ringkas", "translate", "terjemah"],
+            icon: <Sparkles className="h-4 w-4" />,
+            run: (ed, range) => {
+              ed.chain().focus().deleteRange(range).run();
+              handlers.onAskAi?.();
+            },
+          },
+        ]
+      : [];
   return [
+    ...aiItems,
     {
       id: "h1",
       section: "Headings",
@@ -269,7 +293,8 @@ export const SlashCommandMenu: React.FC<SlashCommandMenuProps> = ({
     : coords.bottom + 6;
   const leftPos = Math.min(Math.max(12, coords.left), window.innerWidth - 332);
 
-  const sections: Array<"Headings" | "Basic blocks" | "Media"> = [
+  const sections: SlashSection[] = [
+    "AI",
     "Headings",
     "Basic blocks",
     "Media",

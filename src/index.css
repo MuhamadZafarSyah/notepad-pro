@@ -749,6 +749,12 @@ body,
   outline: 1.5px solid #f97316;
 }
 
+/* Text the AI panel is working on, kept visible while focus is in the panel */
+.np-ai-target {
+  background-color: color-mix(in srgb, var(--np-accent) 22%, transparent);
+  border-radius: 2px;
+}
+
 @page {
   size: auto;
   margin: 0;

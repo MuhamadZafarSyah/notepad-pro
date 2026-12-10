@@ -14,12 +14,18 @@ import {
   Link2,
   Plus,
   RemoveFormatting,
+  Sparkles,
   Trash2,
   Type,
 } from "lucide-react";
+import { isAiConfigured } from "../../lib/aiClient";
+import { getAiRange } from "./aiHighlightExtension";
 
 interface SelectionBubbleMenuProps {
   editor: Editor | null;
+  onAskAi?: () => void;
+  /** Hide while the AI panel is open on the selection. */
+  suppressed?: boolean;
 }
 
 const TEXT_COLORS = [
@@ -41,7 +47,7 @@ const HIGHLIGHT_COLORS = [
   { label: "Purple", value: "rgba(168, 85, 247, 0.25)" },
 ];
 
-export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({ editor }) => {
+export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({ editor, onAskAi, suppressed = false }) => {
   const [subMenu, setSubMenu] = useState<"block" | "color" | "link" | null>(null);
   const [linkInput, setLinkInput] = useState("");
 
@@ -101,6 +107,8 @@ export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({ editor
         if (state.selection.empty) return false;
         if (state.selection instanceof NodeSelection) return false;
         if (state.selection.$from.parent.type.name === "codeBlock") return false;
+        // The AI panel is open on this selection.
+        if (getAiRange(state)) return false;
         return true;
       }}
     >
@@ -111,13 +119,34 @@ export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({ editor
             e.preventDefault();
           }
         }}
-        className="winpad-animate-pop relative flex items-center gap-0.5 rounded-xl border px-1.5 py-1 shadow-2xl select-none"
+        className={`winpad-animate-pop relative items-center gap-0.5 rounded-xl border px-1.5 py-1 shadow-2xl select-none ${
+          suppressed ? "hidden" : "flex"
+        }`}
         style={{
           backgroundColor: "var(--np-surface)",
           borderColor: "var(--np-border)",
           color: "var(--np-text)",
         }}
       >
+        {onAskAi && isAiConfigured() && (
+          <>
+            <button
+              type="button"
+              title="Ask AI about the selection (Ctrl+J)"
+              onClick={() => {
+                setSubMenu(null);
+                onAskAi();
+              }}
+              className="flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-semibold transition-colors hover:bg-black/6 dark:hover:bg-white/10"
+              style={{ color: "var(--np-accent)" }}
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>AI</span>
+            </button>
+            <span className="mx-0.5 h-4 w-px bg-current opacity-15" />
+          </>
+        )}
+
         {/* Block Type Switcher */}
         <div className="relative">
           <button

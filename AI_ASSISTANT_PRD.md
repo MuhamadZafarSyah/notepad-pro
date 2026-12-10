@@ -3,7 +3,16 @@
 **Versi:** 0.1 (draf untuk direview)
 **Tanggal:** 10 Desember 2026
 **Branch:** `feat/ai-assistant`
-**Status:** Fase 0 (`ai-worker/`) sudah diimplementasikan; sebagian keputusan di [§12](#12-keputusan-yang-perlu-diambil) masih terbuka
+**Status:** Fase 0 (`ai-worker/`) dan Fase 1 (UI desktop) sudah diimplementasikan, termasuk sebagian besar Fase 2; sebagian keputusan di [§12](#12-keputusan-yang-perlu-diambil) masih terbuka
+
+**Catatan implementasi Fase 1:**
+- Teks UI memakai bahasa Inggris sesuai konvensi aplikasi; mockup di dokumen ini tetap berbahasa Indonesia.
+- Panel: `src/components/editor/AiPanel.tsx`; klien: `src/lib/aiClient.ts`; ekstraksi teks, Markdown → node, dan diff: `src/lib/aiText.ts`; state: `src/stores/useAiStore.ts` (persetujuan dan token di `localStorage`, bukan di session SQLite).
+- Sorotan tetap terlihat dan posisinya diikuti lewat plugin ProseMirror `aiHighlightExtension.ts`, sehingga hasil diterapkan di tempat yang benar walau catatan berubah.
+- "Ganti" dinonaktifkan jika sorotan berisi bagian `secret` yang tidak dikirim atau berisi media, karena penggantian akan menghapusnya.
+- Jawaban dirender sebagai teks di pratinjau dan diubah ke node TipTap oleh parser Markdown terbatas; link menjadi teks biasa "label (url)", HTML tidak pernah diinterpretasikan.
+- `ALLOWED_ORIGINS` juga memuat `http://localhost:1420` agar `npm run tauri dev` bisa memakai AI.
+- Belum: uji di build rilis dengan worker sungguhan, dan uji dengan model Gemini sungguhan untuk prompt injection serta `OUT_OF_SCOPE`.
 
 ---
 

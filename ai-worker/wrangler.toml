@@ -17,7 +17,10 @@ AI_IP_DAILY_LIMIT = "40"
 AI_IP_INSTALL_LIMIT = "3"
 # Keep this below the requests-per-day limit of your Gemini project.
 AI_GLOBAL_DAILY_CAP = "200"
-ALLOWED_ORIGINS = "http://tauri.localhost,https://tauri.localhost"
+# tauri.localhost is the built app; localhost:1420 is `npm run tauri dev`. The origin check only
+# stops other websites from using a visitor's browser: non-browser clients can still call the API,
+# which is why tokens and quotas are the real protection.
+ALLOWED_ORIGINS = "http://tauri.localhost,https://tauri.localhost,http://localhost:1420"
 
 [[durable_objects.bindings]]
 name = "LIMITER"

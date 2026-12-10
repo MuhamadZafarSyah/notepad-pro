@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Download, RefreshCw, Search, Trash2, X } from "lucide-react";
+import { ChevronDown, Download, RefreshCw, Search, Sparkles, Trash2, X } from "lucide-react";
 import { useAppStore } from "../stores/useAppStore";
+import { useAiStore } from "../stores/useAiStore";
+import { formatResetIn, isAiConfigured } from "../lib/aiClient";
 import { api } from "../lib/tauriApi";
 import {
   checkForAppUpdate,
@@ -51,6 +53,75 @@ const ToggleSwitch: React.FC<ToggleSwitchProps> = ({ checked, onChange, label })
     </span>
   </button>
 );
+
+const AiSettingsCard: React.FC = () => {
+  const enabled = useAiStore((s) => s.enabled);
+  const quota = useAiStore((s) => s.quota);
+  const quotaLoading = useAiStore((s) => s.quotaLoading);
+  const setEnabled = useAiStore((s) => s.setEnabled);
+  const refreshQuota = useAiStore((s) => s.refreshQuota);
+  const resetIdentity = useAiStore((s) => s.resetIdentity);
+  const showToast = useAppStore((s) => s.showToast);
+  const configured = isAiConfigured();
+
+  useEffect(() => {
+    if (enabled) void refreshQuota();
+  }, [enabled, refreshQuota]);
+
+  return (
+    <div
+      className="rounded-lg border px-4 py-3"
+      style={{ backgroundColor: "var(--np-canvas)", borderColor: "var(--np-border)" }}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-1.5 font-medium">
+            <Sparkles className="h-3.5 w-3.5" style={{ color: "var(--np-accent)" }} aria-hidden="true" />
+            AI assistant
+          </div>
+          <div className="text-[11.5px]" style={{ color: "var(--np-muted)" }}>
+            {configured
+              ? "Select text, then press Ctrl+J or click AI. Selected text is sent to Google Gemini."
+              : "AI is not available in this build."}
+          </div>
+        </div>
+        {configured && (
+          <ToggleSwitch label="AI assistant" checked={enabled} onChange={(next) => setEnabled(next)} />
+        )}
+      </div>
+
+      {configured && enabled && (
+        <>
+          <p className="mt-2 text-[11.5px] leading-snug" style={{ color: "var(--np-muted)" }}>
+            On Gemini's free tier Google may use submitted text to improve its products, and human
+            reviewers may read it. Text marked as secret is hidden unless you include it.
+          </p>
+          <div className="mt-2.5 flex items-center justify-between gap-3">
+            <span className="text-[12px]">
+              {quota
+                ? `${quota.remaining} of ${quota.limit} requests left today · resets in ${formatResetIn(quota.resetAt)}`
+                : quotaLoading
+                  ? "Checking quota…"
+                  : "Quota unknown (offline?)"}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                resetIdentity();
+                showToast("AI identity reset. A new anonymous ID is created on the next request.");
+              }}
+              className="shrink-0 rounded-md border px-3 py-1.5 text-[12px] hover:bg-black/5 dark:hover:bg-white/10"
+              style={{ borderColor: "var(--np-border)" }}
+              title="Forget this device's anonymous AI ID"
+            >
+              Reset AI ID
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
 
 let cachedSystemFonts: SystemFontFamily[] | null = null;
 
@@ -555,6 +626,8 @@ export const SettingsModal: React.FC = () => {
               />
             </div>
           </div>
+
+          <AiSettingsCard />
 
           {/* Media Cleanup */}
           <div

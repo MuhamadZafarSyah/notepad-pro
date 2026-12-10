@@ -18,7 +18,7 @@ import Color from "@tiptap/extension-color";
 import Highlight from "@tiptap/extension-highlight";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { Copy, ExternalLink, FilePlus2, Lock, Youtube } from "lucide-react";
+import { Copy, ExternalLink, FilePlus2, Lock, Sparkles, Youtube } from "lucide-react";
 import {
   LocalAudioNode,
   LocalImageNode,
@@ -52,11 +52,16 @@ import {
   type SlashCommandItem,
 } from "./SlashCommandMenu";
 import { SelectionBubbleMenu } from "./SelectionBubbleMenu";
+import { AiPanel, type AiSession } from "./AiPanel";
+import { AiHighlightExtension, getAiRange, setAiRange } from "./aiHighlightExtension";
 import {
   api,
   docJsonToPlainText,
   EMPTY_DOC_JSON,
 } from "../../lib/tauriApi";
+import { isAiConfigured } from "../../lib/aiClient";
+import { extractAiText } from "../../lib/aiText";
+import { useAiStore } from "../../stores/useAiStore";
 import { isNotepadProShareLink } from "../../lib/shareNote";
 import { docJsonToMarkdownSource, markdownToHtml } from "../../lib/markdownRenderer";
 import { buildYoutubeWatchUrl, parseYoutubeVideoId } from "../../lib/youtube";
@@ -160,6 +165,8 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
     const [youtubeUrlInput, setYoutubeUrlInput] = useState("");
     const [youtubeError, setYoutubeError] = useState<string | null>(null);
     const [tabSwitchTick, setTabSwitchTick] = useState(0);
+    const [aiSession, setAiSession] = useState<AiSession | null>(null);
+    const aiOpenRequest = useAiStore((s) => s.openRequest);
 
     const [slashState, setSlashState] = useState<{
       open: boolean;
@@ -183,11 +190,13 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       insertVideo: () => Promise<void>;
       insertAudio: () => Promise<void>;
       insertYoutube: () => void;
+      askAi: () => void;
     }>({
       insertImage: async () => {},
       insertVideo: async () => {},
       insertAudio: async () => {},
       insertYoutube: () => {},
+      askAi: () => {},
     });
 
     const slashCommands = React.useMemo(
@@ -197,6 +206,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
           onInsertVideo: () => pickerRefs.current.insertVideo(),
           onInsertAudio: () => pickerRefs.current.insertAudio(),
           onInsertYoutube: () => pickerRefs.current.insertYoutube(),
+          onAskAi: () => pickerRefs.current.askAi(),
         }),
       []
     );
@@ -380,6 +390,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         BlockFocusExtension,
         FindHighlightExtension,
         SecretMark,
+        AiHighlightExtension,
         LocalImageNode,
         LocalVideoNode,
         LocalAudioNode,
@@ -565,6 +576,79 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       onEditorChange?.(editor ?? null);
     }, [editor, onEditorChange]);
 
+    // ---------- AI assistant ----------
+    const openAiPanel = useCallback(() => {
+      const ed = editorInstanceRef.current;
+      if (!ed || ed.isDestroyed) return;
+      if (!isAiConfigured()) {
+        showToast("AI is not available in this build.");
+        return;
+      }
+      const { selection, doc } = ed.state;
+      if (selection.empty || selection instanceof NodeSelection) {
+        showToast("Select some text first to use AI.");
+        return;
+      }
+      const { from, to } = selection;
+      const text = extractAiText(doc, from, to);
+      if (!text.full.trim()) {
+        showToast("Select some text first to use AI.");
+        return;
+      }
+      const inCodeBlock = selection.$from.parent.type.name === "codeBlock";
+      ed.view.dispatch(setAiRange(ed.state.tr, { from, to }));
+      setAiSession({
+        id: Date.now(),
+        range: { from, to },
+        text,
+        readOnly: isReadOnlyRef.current,
+        inCode: isCodeFileRef.current || inCodeBlock,
+      });
+    }, [showToast]);
+
+    const closeAiPanel = useCallback((opts?: { restoreSelection?: boolean }) => {
+      setAiSession(null);
+      const ed = editorInstanceRef.current;
+      if (!ed || ed.isDestroyed) return;
+      const range = getAiRange(ed.state);
+      if (range) ed.view.dispatch(setAiRange(ed.state.tr, null));
+      if (opts?.restoreSelection && range) {
+        ed.chain().focus().setTextSelection(range).run();
+      }
+    }, []);
+
+    pickerRefs.current.askAi = () => {
+      const ed = editorInstanceRef.current;
+      if (!ed) return;
+      // Slash command: select the current block's text, then open the panel.
+      const { $from } = ed.state.selection;
+      if ($from.parent.isTextblock && $from.parent.content.size > 0) {
+        ed.commands.setTextSelection({ from: $from.start(), to: $from.end() });
+      }
+      openAiPanel();
+    };
+
+    // Ctrl+J opens the AI panel, also in read-only notes where the editor cannot take focus.
+    useEffect(() => {
+      const onKey = (e: KeyboardEvent) => {
+        if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "j") return;
+        if (isMarkdownPreview) return;
+        e.preventDefault();
+        if (!aiSession) openAiPanel();
+      };
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    }, [aiSession, isMarkdownPreview, openAiPanel]);
+
+    useEffect(() => {
+      if (aiOpenRequest > 0) openAiPanel();
+    }, [aiOpenRequest, openAiPanel]);
+
+    // The panel belongs to one tab and one view.
+    useEffect(() => {
+      setAiSession(null);
+    }, [activeTabId, isMarkdownPreview]);
+
     const createIsolatedEditorState = useCallback((ed: Editor, contentJson: string) => {
       let docNode;
       try {
@@ -643,6 +727,9 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
           editor.view.dispatch(
             editor.state.tr.setMeta(findHighlightKey, { query: "", activeIndex: 0 })
           );
+        }
+        if (getAiRange(editor.state)) {
+          editor.view.dispatch(setAiRange(editor.state.tr, null));
         }
         if (activeTabId) {
           editorStateMemoryRef.current[activeTabId] = editor.state;
@@ -1154,7 +1241,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         >
           {isMarkdownPreview && <MarkdownPreviewView html={markdownHtml} />}
           <div className={isMarkdownPreview ? "hidden" : undefined}>
-            <SelectionBubbleMenu editor={editor} />
+            <SelectionBubbleMenu editor={editor} onAskAi={openAiPanel} suppressed={!!aiSession} />
             <EditorContent editor={editor} />
           </div>
         </div>
@@ -1174,6 +1261,16 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         />
 
         <DocDropLineIndicator />
+
+        {aiSession && editor && (
+          <AiPanel
+            key={aiSession.id}
+            editor={editor}
+            session={aiSession}
+            onClose={closeAiPanel}
+            onToast={showToast}
+          />
+        )}
 
         <SecretFloatingPill
           editor={editor}
@@ -1371,6 +1468,27 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
               onMouseDown={(e) => e.preventDefault()}
               onClick={(e) => e.stopPropagation()}
             >
+              {hasRangeSelection && isAiConfigured() && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextMenu(null);
+                      openAiPanel();
+                    }}
+                    className={menuItemClass}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Sparkles className="h-3.5 w-3.5" style={{ color: "var(--np-accent)" }} aria-hidden="true" />
+                      Ask AI
+                    </span>
+                    <span className="text-[11px]" style={{ color: "var(--np-muted)" }}>
+                      Ctrl+J
+                    </span>
+                  </button>
+                  <div className="my-1 border-t" style={{ borderColor: "var(--np-border)" }} />
+                </>
+              )}
               {!isReadOnly && (
                 <button
                   type="button"
