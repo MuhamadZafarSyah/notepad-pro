@@ -1,0 +1,6 @@
+# Copy to .dev.vars for `npm run dev`. Never commit .dev.vars.
+# Fake values are enough to run the worker locally against a mock Gemini server.
+GEMINI_API_KEYS="your-test-key"
+INSTALL_TOKEN_SECRET="k1:replace-with-at-least-32-random-characters"
+IP_HASH_SECRET="replace-with-at-least-32-random-characters"
+ALLOWED_ORIGINS="http://tauri.localhost,https://tauri.localhost,http://localhost:1420"

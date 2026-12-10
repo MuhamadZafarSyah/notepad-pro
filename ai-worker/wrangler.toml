@@ -1,0 +1,31 @@
+name = "notepad-pro-ai"
+main = "src/index.ts"
+compatibility_date = "2025-11-01"
+
+# Secrets (never put them in this file, .env or the repo):
+#   npx wrangler secret put GEMINI_API_KEYS        comma-separated Gemini API keys
+#   npx wrangler secret put INSTALL_TOKEN_SECRET   "k1:<random>", e.g. "k2:<new>,k1:<old>" while rotating
+#   npx wrangler secret put IP_HASH_SECRET         random, at least 32 characters
+# See README.md for the full setup.
+
+[vars]
+# Check the exact model name in Google AI Studio before deploying.
+GEMINI_MODEL = "gemini-flash-latest"
+AI_DAILY_QUOTA = "7"
+AI_BURST_LIMIT = "5"
+AI_IP_DAILY_LIMIT = "40"
+AI_IP_INSTALL_LIMIT = "3"
+# Keep this below the requests-per-day limit of your Gemini project.
+AI_GLOBAL_DAILY_CAP = "200"
+ALLOWED_ORIGINS = "http://tauri.localhost,https://tauri.localhost"
+
+[[durable_objects.bindings]]
+name = "LIMITER"
+class_name = "Limiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Limiter"]
+
+[observability]
+enabled = true
