@@ -189,7 +189,7 @@ export const SecretFloatingPill: React.FC<SecretFloatingPillProps> = ({
         scheduleHide();
       }}
       onMouseDown={(e) => e.preventDefault()}
-      className="no-print winpad-animate-pop fixed z-50 flex items-center gap-0.5 rounded-lg border px-1 py-0.5 text-[11px] shadow-lg select-none"
+      className="no-print winpad-animate-pop fixed z-30 flex items-center gap-0.5 rounded-lg border px-1 py-0.5 text-[11px] shadow-lg select-none"
       style={{
         top,
         left,

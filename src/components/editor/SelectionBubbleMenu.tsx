@@ -101,7 +101,18 @@ export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({ editor
         placement: "top",
         maxWidth: "none",
         // Tippy defaults to 9999, which floats the menu over Settings and other modals (z-50).
-        zIndex: 40,
+        // Stay below the sidebar (z-40) as well.
+        zIndex: 30,
+        // Keep the menu inside the editor area instead of sliding under the sidebar.
+        onShow: (instance) => {
+          const boundary = editor.view.dom.closest(".winpad-canvas-scroll");
+          if (!boundary) return;
+          instance.setProps({
+            popperOptions: {
+              modifiers: [{ name: "preventOverflow", options: { boundary, padding: 8 } }],
+            },
+          });
+        },
         onHide: () => setSubMenu(null),
       }}
       shouldShow={({ editor: ed, state }) => {
