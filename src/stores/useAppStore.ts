@@ -778,6 +778,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
         get().showToast(`Share link for "${err.title}" has expired.`);
       } else if (err instanceof CloudShareError) {
         get().showToast(err.message);
+      } else if (typeof err === "string") {
+        // Rejected Tauri commands throw plain strings: the link itself is fine.
+        get().showToast(`Cannot open shared note: ${err}`);
       } else {
         get().showToast("Invalid or corrupted Notepad Pro share link.");
       }
