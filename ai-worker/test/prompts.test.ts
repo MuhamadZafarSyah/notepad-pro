@@ -48,6 +48,14 @@ test("selected text is wrapped in per-request markers and treated as data", () =
   assert.ok(p.maxOutputTokens <= 2048);
 });
 
+test("rewrites of the longest selection get enough output tokens", () => {
+  const r = validateRequest({ action: "fix_spelling", text: "kata ".repeat(1_600), requestId: ID });
+  assert.ok(r.ok);
+  if (!r.ok) return;
+  // 8000 characters of Indonesian is roughly 2300-2700 tokens; the old cap of 2048 cut it off.
+  assert.ok(buildPrompt(r.value, "n").maxOutputTokens >= 8_000);
+});
+
 test("control characters are stripped", () => {
   const r = validateRequest({ action: "summarize", text: "a\u0000b\u0007c\td\r\ne", requestId: ID });
   assert.ok(r.ok);

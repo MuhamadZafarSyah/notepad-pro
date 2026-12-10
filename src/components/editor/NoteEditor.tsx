@@ -167,6 +167,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
     const [tabSwitchTick, setTabSwitchTick] = useState(0);
     const [aiSession, setAiSession] = useState<AiSession | null>(null);
     const aiOpenRequest = useAiStore((s) => s.openRequest);
+    const aiEnabled = useAiStore((s) => s.enabled);
 
     const [slashState, setSlashState] = useState<{
       open: boolean;
@@ -206,9 +207,9 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
           onInsertVideo: () => pickerRefs.current.insertVideo(),
           onInsertAudio: () => pickerRefs.current.insertAudio(),
           onInsertYoutube: () => pickerRefs.current.insertYoutube(),
-          onAskAi: () => pickerRefs.current.askAi(),
+          onAskAi: aiEnabled ? () => pickerRefs.current.askAi() : undefined,
         }),
-      []
+      [aiEnabled]
     );
     const filteredSlashItems = React.useMemo(
       () => filterSlashCommands(slashCommands, slashState.query),
@@ -582,6 +583,10 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
       if (!ed || ed.isDestroyed) return;
       if (!isAiConfigured()) {
         showToast("AI is not available in this build.");
+        return;
+      }
+      if (!useAiStore.getState().enabled) {
+        showToast("AI is turned off. Turn it on in Settings.");
         return;
       }
       const { selection, doc } = ed.state;
@@ -1241,7 +1246,11 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
         >
           {isMarkdownPreview && <MarkdownPreviewView html={markdownHtml} />}
           <div className={isMarkdownPreview ? "hidden" : undefined}>
-            <SelectionBubbleMenu editor={editor} onAskAi={openAiPanel} suppressed={!!aiSession} />
+            <SelectionBubbleMenu
+              editor={editor}
+              onAskAi={aiEnabled ? openAiPanel : undefined}
+              suppressed={!!aiSession}
+            />
             <EditorContent editor={editor} />
           </div>
         </div>
@@ -1468,7 +1477,7 @@ export const NoteEditor = React.forwardRef<NoteEditorHandle, NoteEditorProps>(
               onMouseDown={(e) => e.preventDefault()}
               onClick={(e) => e.stopPropagation()}
             >
-              {hasRangeSelection && isAiConfigured() && (
+              {hasRangeSelection && aiEnabled && (
                 <>
                   <button
                     type="button"

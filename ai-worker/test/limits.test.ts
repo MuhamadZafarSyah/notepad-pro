@@ -7,6 +7,7 @@ import {
   hitCounter,
   IDEMPOTENCY_MS,
   installQuota,
+  ipBucket,
   nextResetIso,
   normalizeCounter,
   normalizeInstall,
@@ -109,4 +110,16 @@ test("keys rotate round-robin and cooled-down keys are skipped", () => {
   setCooldown(k, T0, "b", 60_000);
   assert.deepEqual(orderKeys(k, T0, fps), []);
   assert.deepEqual(orderKeys(k, T0 + 60_001, fps).length, 3);
+});
+
+test("IPv6 addresses are counted per /64, IPv4 per address", () => {
+  const a = ipBucket("2001:db8:abcd:12:1111:2222:3333:4444");
+  assert.equal(a, "2001:db8:abcd:12::/64");
+  assert.equal(ipBucket("2001:0db8:abcd:0012:ffff::1"), a);
+  assert.equal(ipBucket("2001:DB8:ABCD:12::"), a);
+  assert.notEqual(ipBucket("2001:db8:abcd:13::1"), a);
+  assert.equal(ipBucket("2001:db8::1"), "2001:db8:0:0::/64");
+  assert.equal(ipBucket("::ffff:203.0.113.7"), "203.0.113.7");
+  assert.equal(ipBucket("203.0.113.7"), "203.0.113.7");
+  assert.equal(ipBucket("unknown"), "unknown");
 });

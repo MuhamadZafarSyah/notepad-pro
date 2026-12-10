@@ -6,7 +6,7 @@ import {
   type Generation,
   type GeminiChunk,
 } from "./gemini.ts";
-import { nextResetIso, type Quota, type ReserveCode } from "./limits.ts";
+import { ipBucket, nextResetIso, type Quota, type ReserveCode } from "./limits.ts";
 import { buildPrompt, OUT_OF_SCOPE, validateRequest } from "./prompts.ts";
 import { fingerprint, issueToken, keyedHash, verifyToken } from "./token.ts";
 
@@ -66,7 +66,8 @@ function sse(event: string, data: unknown): Uint8Array {
 
 function clientIp(request: Request): string {
   // Set by Cloudflare's edge; a value sent by the client is overwritten in production.
-  return request.headers.get("CF-Connecting-IP") ?? "unknown";
+  // IPv6 is counted per /64, the block one subscriber usually gets.
+  return ipBucket(request.headers.get("CF-Connecting-IP") ?? "unknown");
 }
 
 function bearer(request: Request): string | null {
@@ -296,6 +297,7 @@ async function handleComplete(
       pump({
         gen,
         firstText: buffered,
+        firstFinishReason: finishReason,
         writer: writable.getWriter(),
         generation: start,
         finalQuota: () => install.quota(cfg.dailyQuota),
@@ -322,6 +324,7 @@ async function handleComplete(
 async function pump(opts: {
   gen: AsyncGenerator<GeminiChunk>;
   firstText: string;
+  firstFinishReason?: string;
   writer: WritableStreamDefaultWriter<Uint8Array>;
   generation: Generation;
   finalQuota: () => Promise<Quota>;
@@ -338,18 +341,23 @@ async function pump(opts: {
   };
 
   let status = "ok";
+  let finishReason = opts.firstFinishReason;
   try {
     await write(sse("delta", { text: opts.firstText }));
     while (!clientGone) {
       const next = await opts.gen.next();
       if (next.done) break;
+      finishReason = next.value.finishReason ?? finishReason;
       if (next.value.text) await write(sse("delta", { text: next.value.text }));
     }
     if (clientGone) {
       status = "client_aborted";
       opts.generation.cancel();
     } else {
-      await write(sse("done", { quota: await opts.finalQuota() }));
+      // Anything but a normal STOP means the answer may be incomplete (length limit, safety cut-off).
+      const truncated = finishReason !== undefined && finishReason !== "STOP";
+      if (truncated) status = `truncated_${finishReason}`;
+      await write(sse("done", { quota: await opts.finalQuota(), truncated }));
     }
   } catch {
     status = "stream_interrupted";

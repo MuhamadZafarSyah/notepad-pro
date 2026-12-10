@@ -13,7 +13,7 @@ Semua perintah dijalankan di PowerShell, dari folder `ai-worker/`.
 ### 1. Siapkan API key Gemini
 1. Buka https://aistudio.google.com/apikey, lalu klik **Create API key**.
 2. Di halaman **Rate limits** AI Studio, catat batas *requests per day* model Flash. Nilai `AI_GLOBAL_DAILY_CAP` di langkah 4 harus di bawah angka ini.
-3. Catat nama model Flash yang tersedia, misalnya `gemini-flash-latest`.
+3. Catat nama model yang tersedia. Default-nya `gemini-3.1-flash-lite` (paling cepat dan murah); `gemini-flash-latest` lebih pintar tapi lebih lambat. Jangan pakai `gemini-2.5-flash`: model itu sudah deprecated.
 4. Disarankan: di Google Cloud Console → **APIs & Services → Credentials**, buka key tersebut, lalu set **API restrictions** ke *Generative Language API* saja. Kalau key bocor, key itu tidak bisa dipakai untuk API Google lain.
 
 Rate limit Gemini berlaku **per project**, bukan per key. Beberapa key dari project yang sama tetap berbagi limit. Lihat PRD §6.5.
@@ -63,7 +63,10 @@ $inst = Invoke-RestMethod -Method Post "$AI/v1/install"
 $body = @{ action = "summarize"; text = "Notepad Pro adalah aplikasi catatan desktop untuk Windows yang menyimpan catatan secara lokal dan mendukung gambar, video, serta audio."; requestId = [guid]::NewGuid().ToString() } | ConvertTo-Json
 (Invoke-WebRequest -UseBasicParsing -Method Post "$AI/v1/ai/complete" -Headers @{ Authorization = "Bearer $($inst.token)" } -ContentType "application/json" -Body $body).Content
 ```
-Hasil yang benar berupa beberapa baris `event: delta` lalu `event: done` dengan `"remaining":6`. Satu IP hanya boleh membuat 3 instalasi per hari, jadi uji coba keempat dari jaringan yang sama akan mendapat `429 RATE_LIMITED`.
+Hasil yang benar berupa beberapa baris `event: delta` lalu `event: done` dengan `"remaining":6`. Satu jaringan (alamat IPv4, atau blok /64 untuk IPv6) boleh membuat 15 instalasi per hari (`AI_IP_INSTALL_LIMIT`).
+
+### 9. Rate limit di Cloudflare (disarankan)
+Worker sudah membatasi kuota AI, tapi permintaan yang tidak memakai AI (`/health`, `/v1/quota`, token palsu) tetap dihitung ke jatah request harian Cloudflare. Tambahkan satu aturan di dashboard: **domain/akun → Security → WAF → Rate limiting rules → Create rule**, cocokkan hostname worker, batas misalnya **60 request per 10 detik per IP**, aksi **Block**. Plan gratis mengizinkan satu aturan.
 
 Untuk melihat log (hanya metadata, tanpa isi catatan):
 ```powershell

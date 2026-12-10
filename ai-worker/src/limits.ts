@@ -37,6 +37,34 @@ export interface KeyState {
   rr: number;
 }
 
+/**
+ * The unit per-IP limits count. An IPv6 user normally controls a whole /64 (2^64 addresses), so
+ * counting full addresses would let one person rotate past every per-IP limit.
+ */
+export function ipBucket(ip: string): string {
+  const raw = ip.trim().toLowerCase();
+  if (!raw.includes(":")) return raw;
+  // IPv4-mapped IPv6 (::ffff:1.2.3.4) is really an IPv4 client.
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(raw);
+  if (mapped) return mapped[1];
+
+  const [head, tail] = raw.split("::", 2) as [string, string | undefined];
+  const headGroups = head ? head.split(":") : [];
+  let groups: string[];
+  if (tail === undefined) {
+    groups = headGroups;
+  } else {
+    const tailGroups = tail ? tail.split(":") : [];
+    const fill = Math.max(0, 8 - headGroups.length - tailGroups.length);
+    groups = [...headGroups, ...Array<string>(fill).fill("0"), ...tailGroups];
+  }
+  if (groups.length < 4 || groups.slice(0, 4).some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return raw;
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ""))
+    .join(":")}::/64`;
+}
+
 export function utcDay(now: number): string {
   return new Date(now).toISOString().slice(0, 10);
 }

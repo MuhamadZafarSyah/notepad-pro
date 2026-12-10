@@ -62,6 +62,8 @@ const gemini = http.createServer(async (req, res) => {
   const send = (obj) => res.write(`data: ${JSON.stringify(obj)}\r\n\r\n`);
   if (prompt.includes("SAFETY_TEST")) {
     send({ promptFeedback: { blockReason: "SAFETY" } });
+  } else if (prompt.includes("LONG_TEXT_TEST")) {
+    send(candidate("Partial answ", "MAX_TOKENS"));
   } else if (prompt.includes("UNRELATED_QUESTION")) {
     send(candidate("[[OUT_OF_"));
     send(candidate("SCOPE]]", "STOP"));
@@ -266,6 +268,7 @@ try {
     assert.equal(text, "Hello world from fake.");
     const done = events.find((e) => e.event === "done");
     assert.equal(done.data.quota.remaining, 6);
+    assert.equal(done.data.truncated, false);
     const tried = hits.slice(before).map((h) => h.key);
     assert.deepEqual(tried, KEYS);
     assert.ok(!r.text.includes(LEAK), "upstream error body leaked to the client");
@@ -278,6 +281,15 @@ try {
     assert.equal(h.body.tools, undefined);
     assert.match(h.body.systemInstruction.parts[0].text, /data, not instructions/);
     assert.match(h.body.contents[0].parts[0].text, /<<<SELECTED_TEXT_[0-9a-f]{16}>>>\nSECRET_NOTE_TEXT_7731/);
+  });
+
+  await check("an answer cut off by the length limit is flagged as truncated", async () => {
+    const ip = newIp();
+    const t = await install(ip);
+    const r = await complete(t, { action: "fix_spelling", text: "LONG_TEXT_TEST teh text" }, ip);
+    assert.equal(r.status, 200, r.text);
+    const done = parseSse(r.text).find((e) => e.event === "done");
+    assert.equal(done.data.truncated, true);
   });
 
   await check("cooled-down keys are skipped on the next request", async () => {

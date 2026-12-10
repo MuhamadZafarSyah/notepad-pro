@@ -9,14 +9,19 @@ compatibility_date = "2025-11-01"
 # See README.md for the full setup.
 
 [vars]
-# Check the exact model name in Google AI Studio before deploying.
-GEMINI_MODEL = "gemini-flash-latest"
+# Check the exact model name in Google AI Studio before deploying. Flash-Lite is the fastest and
+# cheapest tier and is enough for short edits on a selection; "gemini-flash-latest" is the
+# stronger, slower option. gemini-2.5-flash is deprecated and is routed to a Flash-Lite model.
+GEMINI_MODEL = "gemini-3.1-flash-lite"
 AI_DAILY_QUOTA = "7"
 AI_BURST_LIMIT = "5"
-AI_IP_DAILY_LIMIT = "40"
-AI_IP_INSTALL_LIMIT = "3"
-# Keep this below the requests-per-day limit of your Gemini project.
-AI_GLOBAL_DAILY_CAP = "200"
+# Per network (IPv4 address or IPv6 /64). An office or campus shares one address, so these
+# allow about 15 people there; the per-install quota and the global cap do the rest.
+AI_IP_DAILY_LIMIT = "100"
+AI_IP_INSTALL_LIMIT = "15"
+# Keep this below the requests-per-day limit of your Gemini project (AI Studio > Rate limits).
+# When it is reached, AI stops for everyone until 00:00 UTC.
+AI_GLOBAL_DAILY_CAP = "450"
 # tauri.localhost is the built app; localhost:1420 is `npm run tauri dev`. The origin check only
 # stops other websites from using a visitor's browser: non-browser clients can still call the API,
 # which is why tokens and quotas are the real protection.

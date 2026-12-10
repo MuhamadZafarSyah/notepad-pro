@@ -100,6 +100,8 @@ export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({ editor
         duration: 120,
         placement: "top",
         maxWidth: "none",
+        // Tippy defaults to 9999, which floats the menu over Settings and other modals (z-50).
+        zIndex: 40,
         onHide: () => setSubMenu(null),
       }}
       shouldShow={({ editor: ed, state }) => {

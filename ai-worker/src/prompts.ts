@@ -179,20 +179,25 @@ function temperatureFor(action: Action): number {
   }
 }
 
+/**
+ * Output budget. Rewrites (fix, improve, translate, tone, comment_code) must fit the whole text
+ * again, so they get about one token per input character: Indonesian runs near 3 characters per
+ * token, but CJK, Thai and code can come close to one. A cut-off answer is still flagged as
+ * `truncated` to the app, which then refuses to replace the selection with it.
+ */
 function maxTokensFor(action: Action, textLength: number): number {
-  const approxInputTokens = Math.ceil(textLength / 3);
   switch (action) {
     case "summarize":
     case "shorter":
-      return Math.min(1_024, Math.max(256, approxInputTokens));
+      return Math.min(2_048, Math.max(512, Math.ceil(textLength / 2)));
     case "longer":
-      return 2_048;
+      return Math.min(8_192, Math.max(2_048, textLength * 2));
     case "ask":
     case "explain":
     case "explain_code":
-      return 1_024;
+      return 2_048;
     default:
-      return Math.min(2_048, Math.max(256, approxInputTokens * 2 + 128));
+      return Math.min(8_192, Math.max(512, textLength + 256));
   }
 }
 

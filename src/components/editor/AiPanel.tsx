@@ -282,15 +282,15 @@ const RETRYABLE = new Set([
 ]);
 
 export const AiPanel: React.FC<AiPanelProps> = ({ editor, session, onClose, onToast }) => {
-  const enabled = useAiStore((s) => s.enabled);
+  const noticeSeen = useAiStore((s) => s.noticeSeen);
   const quota = useAiStore((s) => s.quota);
-  const setEnabled = useAiStore((s) => s.setEnabled);
+  const acceptNotice = useAiStore((s) => s.acceptNotice);
   const setQuota = useAiStore((s) => s.setQuota);
   const refreshQuota = useAiStore((s) => s.refreshQuota);
 
   const tooLong = session.text.redacted.length > AI_MAX_TEXT_CHARS;
   const [view, setView] = useState<View>(() =>
-    !enabled
+    !noticeSeen
       ? { kind: "consent" }
       : tooLong
         ? {
@@ -306,6 +306,7 @@ export const AiPanel: React.FC<AiPanelProps> = ({ editor, session, onClose, onTo
   const [includeSecret, setIncludeSecret] = useState(false);
   const [output, setOutput] = useState("");
   const [lastRequest, setLastRequest] = useState<AiRequest | null>(null);
+  const [truncated, setTruncated] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   const panelRef = useRef<HTMLDivElement>(null);
@@ -315,8 +316,8 @@ export const AiPanel: React.FC<AiPanelProps> = ({ editor, session, onClose, onTo
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (enabled) void refreshQuota();
-  }, [enabled, refreshQuota]);
+    void refreshQuota();
+  }, [noticeSeen, refreshQuota]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -371,9 +372,13 @@ export const AiPanel: React.FC<AiPanelProps> = ({ editor, session, onClose, onTo
   }, [view]);
 
   // Close when clicking outside the panel (the editor click also moves the selection).
+  // Window controls (maximize, pin, zen, title-bar drag) only resize or move the window, so they
+  // must not throw away an answer; the resize listener above repositions the panel instead.
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
-      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+      const target = e.target as Element | null;
+      if (target?.closest?.("[data-window-chrome]")) return;
+      if (panelRef.current && !panelRef.current.contains(target)) {
         abortRef.current?.abort();
         onClose();
       }
@@ -422,13 +427,15 @@ export const AiPanel: React.FC<AiPanelProps> = ({ editor, session, onClose, onTo
       abortRef.current = controller;
       setLastRequest(full);
       setOutput("");
+      setTruncated(false);
       setView({ kind: "running", label: labelFor(full) });
       try {
-        const q = await streamAiCompletion(full, {
+        const result = await streamAiCompletion(full, {
           signal: controller.signal,
           onDelta: (t) => setOutput((prev) => prev + t),
         });
-        if (q) setQuota(q);
+        if (result.quota) setQuota(result.quota);
+        setTruncated(result.truncated);
         setView({ kind: "result", label: labelFor(full) });
       } catch (err) {
         if (controller.signal.aborted) return;
@@ -467,13 +474,34 @@ export const AiPanel: React.FC<AiPanelProps> = ({ editor, session, onClose, onTo
     setView({ kind: "menu", sub: null });
   };
 
+  // Seconds spent waiting, so a slow answer reads as "working", not "stuck".
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (view.kind !== "running") return;
+    setElapsed(0);
+    const started = Date.now();
+    const id = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 500);
+    return () => window.clearInterval(id);
+  }, [view]);
+
+  const waitingText =
+    elapsed < 2
+      ? "Sending to AI"
+      : elapsed < 8
+        ? "AI is reading your text"
+        : elapsed < 20
+          ? `Still working · ${elapsed}s`
+          : `Taking longer than usual · ${elapsed}s`;
+
   // ---------- applying the answer ----------
   const answer = output;
   const plainAnswer = answerAsPlainText(answer, session.inCode);
   const sentRedacted = session.text.hasSecret && !includeSecret;
   const replaceBlockedReason = session.readOnly
     ? "This note is read-only."
-    : sentRedacted
+    : truncated
+      ? "The answer was cut off, so replacing would lose the rest of your text."
+      : sentRedacted
       ? "Hidden (secret) text wasn't sent, so replacing would remove it."
       : session.text.hasMedia
         ? "Replacing would remove images or media in the selection."
@@ -636,17 +664,13 @@ export const AiPanel: React.FC<AiPanelProps> = ({ editor, session, onClose, onTo
         <div className="p-4">
           <div className="mb-2 flex items-center gap-2">
             <Sparkles className="h-4 w-4" style={{ color: "var(--np-accent)" }} aria-hidden="true" />
-            <h3 className="text-[14px] font-semibold">Turn on the AI assistant?</h3>
+            <h3 className="text-[14px] font-semibold">Before you use AI</h3>
           </div>
-          <ul className="mb-3 list-disc space-y-1.5 pl-4 text-[12px] leading-snug" style={{ color: "var(--np-muted)" }}>
-            <li>Only the text you select is sent, through the Notepad Pro AI server, to Google Gemini.</li>
-            <li>
-              Gemini's free tier lets Google use submitted text to improve its products, and human
-              reviewers may read it. Don't use AI on sensitive information.
-            </li>
-            <li>Text marked as secret is replaced with {AI_SECRET_PLACEHOLDER} unless you choose to include it.</li>
-            <li>You get a small number of AI requests per day. Notes stay on your computer otherwise.</li>
-          </ul>
+          <p className="mb-3 text-[12px] leading-snug" style={{ color: "var(--np-muted)" }}>
+            Only the text you select is sent to Google Gemini, which may use it to improve its
+            products. Don't use AI on sensitive information; secret text is sent as{" "}
+            {AI_SECRET_PLACEHOLDER}.
+          </p>
           <div className="flex justify-end gap-2">
             <button type="button" className={btn} style={{ borderColor: "var(--np-border)" }} onClick={() => onClose({ restoreSelection: true })}>
               Not now
@@ -657,7 +681,7 @@ export const AiPanel: React.FC<AiPanelProps> = ({ editor, session, onClose, onTo
               className={primaryBtn}
               style={{ backgroundColor: "var(--np-accent)", color: "var(--np-accent-fg)" }}
               onClick={() => {
-                setEnabled(true);
+                acceptNotice();
                 setView(
                   tooLong
                     ? {
@@ -670,7 +694,7 @@ export const AiPanel: React.FC<AiPanelProps> = ({ editor, session, onClose, onTo
                 );
               }}
             >
-              Turn on AI
+              Continue
             </button>
           </div>
         </div>
@@ -794,7 +818,30 @@ export const AiPanel: React.FC<AiPanelProps> = ({ editor, session, onClose, onTo
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
+          {view.kind === "running" && <div className="np-ai-progress" role="progressbar" aria-label="AI is working" />}
 
+          {view.kind === "running" && !answer ? (
+            <div className="min-h-[64px] px-3 py-3" aria-live="polite">
+              <div className="flex items-center text-[12px]" style={{ color: "var(--np-muted)" }}>
+                <span>{waitingText}</span>
+                <span className="np-ai-dots ml-0.5" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+              </div>
+              <div className="mt-3 space-y-2" aria-hidden="true">
+                <div className="np-ai-skeleton w-[92%]" />
+                <div className="np-ai-skeleton w-[78%]" />
+                <div className="np-ai-skeleton w-[55%]" />
+              </div>
+              {elapsed >= 20 && (
+                <p className="mt-3 text-[11.5px]" style={{ color: "var(--np-muted)" }}>
+                  The AI service is busy. You can stop and try again; a stopped request may still count.
+                </p>
+              )}
+            </div>
+          ) : (
           <div
             className={`min-h-[64px] flex-1 overflow-y-auto px-3 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap break-words select-text ${
               session.inCode ? "font-mono text-[12px]" : ""
@@ -822,6 +869,7 @@ export const AiPanel: React.FC<AiPanelProps> = ({ editor, session, onClose, onTo
               <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse rounded-sm align-middle" style={{ backgroundColor: "var(--np-accent)" }} />
             )}
           </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-1.5 border-t px-3 py-2" style={{ borderColor: "var(--np-border)" }}>
             {view.kind === "running" ? (

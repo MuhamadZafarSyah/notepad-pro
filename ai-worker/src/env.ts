@@ -32,7 +32,7 @@ export interface Config {
 }
 
 const GOOGLE_BASE_URL = "https://generativelanguage.googleapis.com";
-const DEFAULT_MODEL = "gemini-flash-latest";
+const DEFAULT_MODEL = "gemini-3.1-flash-lite";
 
 function intVar(raw: string | undefined, fallback: number, min: number, max: number): number {
   const n = Number(raw);
@@ -100,9 +100,9 @@ export function readConfig(env: Env): { config: Config } | { missing: string[] }
       thinkingBudget: thinking !== undefined && thinking !== "" ? intVar(thinking, 0, -1, 32_768) : null,
       dailyQuota: intVar(env.AI_DAILY_QUOTA, 7, 1, 1_000),
       burstLimit: intVar(env.AI_BURST_LIMIT, 5, 1, 1_000),
-      ipDailyLimit: intVar(env.AI_IP_DAILY_LIMIT, 40, 1, 100_000),
-      ipInstallLimit: intVar(env.AI_IP_INSTALL_LIMIT, 3, 1, 10_000),
-      globalDailyCap: intVar(env.AI_GLOBAL_DAILY_CAP, 200, 1, 10_000_000),
+      ipDailyLimit: intVar(env.AI_IP_DAILY_LIMIT, 100, 1, 100_000),
+      ipInstallLimit: intVar(env.AI_IP_INSTALL_LIMIT, 15, 1, 10_000),
+      globalDailyCap: intVar(env.AI_GLOBAL_DAILY_CAP, 450, 1, 10_000_000),
     },
   };
 }

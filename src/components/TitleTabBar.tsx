@@ -184,13 +184,14 @@ export const TitleTabBar: React.FC = () => {
         {/* Window drag spacer */}
         <div
           data-tauri-drag-region
+          data-window-chrome
           onDoubleClick={handleToggleMax}
           className="h-[34px] min-w-[20px] flex-1"
         />
       </div>
 
       {/* Right: Quick Pin + Zen Mode + Windows 11 Caption Buttons */}
-      <div className="flex h-full shrink-0 items-center">
+      <div data-window-chrome className="flex h-full shrink-0 items-center">
         <button
           type="button"
           onClick={() => void toggleAlwaysOnTop()}

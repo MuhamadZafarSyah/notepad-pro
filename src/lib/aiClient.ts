@@ -67,6 +67,8 @@ export const AI_MAX_INSTRUCTION_CHARS = 300;
 
 const TOKEN_KEY = "npro.ai.token";
 const ENABLED_KEY = "npro.ai.enabled";
+const NOTICE_KEY = "npro.ai.noticeSeen";
+const QUOTA_KEY = "npro.ai.quota";
 const KNOWN_CODES = new Set<string>([
   "INVALID_REQUEST",
   "INPUT_TOO_LONG",
@@ -110,16 +112,47 @@ function writeStorage(key: string, value: string | null): void {
   }
 }
 
+/** On by default after install; "0" means the user turned it off in Settings. */
 export function loadAiEnabled(): boolean {
-  return readStorage(ENABLED_KEY) === "1";
+  return readStorage(ENABLED_KEY) !== "0";
 }
 
 export function saveAiEnabled(enabled: boolean): void {
-  writeStorage(ENABLED_KEY, enabled ? "1" : null);
+  writeStorage(ENABLED_KEY, enabled ? "1" : "0");
 }
 
-export function hasAiToken(): boolean {
-  return !!readStorage(TOKEN_KEY);
+/** The one-time privacy notice was accepted (older builds recorded this as ENABLED_KEY = "1"). */
+export function loadAiNoticeSeen(): boolean {
+  return readStorage(NOTICE_KEY) === "1" || readStorage(ENABLED_KEY) === "1";
+}
+
+export function saveAiNoticeSeen(): void {
+  writeStorage(NOTICE_KEY, "1");
+}
+
+/**
+ * Last quota the server reported, so Settings and the panel can show it offline. Display only:
+ * the server keeps the real count, otherwise editing local storage would give unlimited requests.
+ */
+export function loadCachedQuota(now = Date.now()): AiQuota | null {
+  try {
+    const raw = readStorage(QUOTA_KEY);
+    if (!raw) return null;
+    const q = JSON.parse(raw) as AiQuota;
+    if (typeof q.limit !== "number" || typeof q.remaining !== "number") return null;
+    let reset = Date.parse(q.resetAt);
+    if (!Number.isFinite(reset)) return null;
+    if (reset > now) return q;
+    // A new day started since: the server has reset the count to the full limit.
+    while (reset <= now) reset += 24 * 60 * 60 * 1000;
+    return { limit: q.limit, remaining: q.limit, resetAt: new Date(reset).toISOString() };
+  } catch {
+    return null;
+  }
+}
+
+export function saveCachedQuota(quota: AiQuota | null): void {
+  writeStorage(QUOTA_KEY, quota ? JSON.stringify(quota) : null);
 }
 
 /** Forgets this installation's anonymous identity. A new one is issued on the next request. */
@@ -222,6 +255,12 @@ function newRequestId(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
+export interface AiCompletion {
+  quota: AiQuota | null;
+  /** The model stopped early (length limit or safety cut-off): the answer may be incomplete. */
+  truncated: boolean;
+}
+
 /**
  * Streams one AI completion. `onDelta` receives text chunks as they arrive.
  * Resolves with the updated quota; rejects with an AiError.
@@ -229,7 +268,7 @@ function newRequestId(): string {
 export async function streamAiCompletion(
   req: AiRequest,
   opts: { signal?: AbortSignal; onDelta: (text: string) => void }
-): Promise<AiQuota | null> {
+): Promise<AiCompletion> {
   if (req.text.length > AI_MAX_TEXT_CHARS) {
     throw new AiError(
       "INPUT_TOO_LONG",
@@ -253,6 +292,7 @@ export async function streamAiCompletion(
   let buffer = "";
   let quota: AiQuota | null = null;
   let finished = false;
+  let truncated = false;
 
   const handleEvent = (block: string) => {
     let event = "message";
@@ -272,6 +312,7 @@ export async function streamAiCompletion(
       opts.onDelta(data.text);
     } else if (event === "done") {
       finished = true;
+      truncated = data.truncated === true;
       if (isQuota(data.quota)) quota = data.quota;
     } else if (event === "error") {
       const code = typeof data.code === "string" && KNOWN_CODES.has(data.code) ? data.code : "UPSTREAM_ERROR";
@@ -308,7 +349,7 @@ export async function streamAiCompletion(
     if (opts.signal?.aborted) throw new AiError("ABORTED", "Request cancelled.");
     throw new AiError("NETWORK", "The AI response ended early.");
   }
-  return quota;
+  return { quota, truncated };
 }
 
 /** "5h 12m", "12m" or "less than a minute" until `resetAt`. */
